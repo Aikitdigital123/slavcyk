@@ -6,11 +6,14 @@ const MAX_CELKEM = 40
 const CUKR_KOUSKU = 10
 
 let mravenci = []
+let ptak = null // dravý pták, který loví mravence venku
+let dalsiPtak = 0
 const casLihnuti = new Map() // index mraveniště -> čas posledního mravence
 const doneseno = new Map() // index mraveniště -> donesené kousky
 
 export function smazMravence () {
   mravenci = []
+  ptak = null
   casLihnuti.clear()
   doneseno.clear()
 }
@@ -68,11 +71,13 @@ function prvniKrok (S, r0, c0, jeCil) {
 }
 
 // ---------- Chování ----------
+const nebezpeci = S => S.bourka || (ptak && ptak.faze !== 'odlet')
+
 function rozhodni (S, m) {
   if (!pevna(S, m.r + 1, m.c)) { m.tr = dopad(S, m.r, m.c); m.tc = m.c; return }
 
   let cil = null
-  if (S.bourka) {
+  if (nebezpeci(S)) {
     if (kryta(S, m.r, m.c)) { m.ceka = 0.4; return }
     cil = (r, c) => kryta(S, r, c)
   } else if (m.nese) {
@@ -101,7 +106,7 @@ function rozhodni (S, m) {
 }
 
 function dorazil (S, m) {
-  if (S.bourka) { m.ceka = 0.4; return }
+  if (nebezpeci(S)) { m.ceka = 0.4; return }
   if (m.nese && m.r * S.COLS + m.c === m.domov) {
     m.nese = false
     m.doma = true
@@ -160,14 +165,15 @@ export function aktualizujMravence (S, t, dt) {
     }
     m.mokry = S.bourka && !kryta(S, m.r, m.c)
 
-    if (m.ceka > 0) { m.ceka -= dt; continue }
+    if (m.ceka > 0 && !(nebezpeci(S) && !m.doma && !kryta(S, m.r, m.c))) { m.ceka -= dt; continue }
+    m.ceka = 0
     m.doma = false
 
     const cx = m.tc + 0.5 + m.posun; const cy = m.tr
     const dx = cx - m.x; const dy = cy - m.y
     const vzd = Math.hypot(dx, dy)
     const padá = dy > 0 && Math.abs(dx) < 0.6
-    const v = (padá ? 5 : RYCHLOST * (m.mokry ? 1.6 : 1)) * dt
+    const v = (padá ? 5 : RYCHLOST * (nebezpeci(S) ? 1.7 : 1)) * dt
     if (vzd <= v) {
       m.x = cx; m.y = cy; m.r = m.tr; m.c = m.tc
       rozhodni(S, m)
@@ -177,6 +183,104 @@ export function aktualizujMravence (S, t, dt) {
       m.faze += dt * 14
     }
   }
+}
+
+// ---------- Dravý pták ----------
+export const ptakVaruje = () => !!ptak && ptak.faze === 'varovani'
+
+export function aktualizujPtaka (S, t, dt) {
+  if (!dalsiPtak) dalsiPtak = t + 15000
+  if (!ptak) {
+    if (t < dalsiPtak || S.bourka) return
+    const venku = mravenci.filter(m => !m.doma && !kryta(S, m.r, m.c))
+    if (!venku.length) { dalsiPtak = t + 5000; return }
+    ptak = { faze: 'varovani', t0: t, x: -2, y: 1, cil: null }
+    S.zvuk('krik')
+    return
+  }
+  const d = (t - ptak.t0) / 1000
+  if (ptak.faze === 'varovani') {
+    // krouží nahoře 2,5 s – mravenci mají čas utéct
+    ptak.x = Math.min(S.COLS / 2 + Math.sin(d * 2) * S.COLS * 0.3, -2 + d * 12)
+    ptak.y = 1 + Math.sin(d * 4) * 0.3
+    if (d > 2.5) {
+      const venku = mravenci.filter(m => !m.doma && !kryta(S, m.r, m.c))
+      if (!venku.length) {
+        ptak.faze = 'odlet'; ptak.t0 = t
+        S.zprava('🛡️ Všichni schovaní! +1 🪙')
+        S.odmena(S.COLS / 2, 2, '')
+        return
+      }
+      ptak.cil = venku[Math.floor(Math.random() * venku.length)]
+      ptak.faze = 'utok'; ptak.t0 = t
+      S.zvuk('krik')
+    }
+  } else if (ptak.faze === 'utok') {
+    const m = ptak.cil
+    const tx = m.x; const ty = m.y + 0.5
+    const dx = tx - ptak.x; const dy = ty - ptak.y
+    const vzd = Math.hypot(dx, dy)
+    const v = 9 * dt
+    ptak.smer = Math.sign(dx) || ptak.smer || 1
+    if (vzd <= v || !mravenci.includes(m)) {
+      if (mravenci.includes(m) && !m.doma && !kryta(S, m.r, m.c)) {
+        mravenci = mravenci.filter(x => x !== m)
+        ptak.nese = true
+        S.zprava('😢 Pták chytil mravence! Postav mu úkryt.')
+        S.zvuk('smutek')
+      } else {
+        S.zprava('🛡️ Mravenec se schoval! +1 🪙')
+        S.odmena(tx, ty - 0.5, '')
+      }
+      ptak.faze = 'odlet'; ptak.t0 = t
+    } else {
+      ptak.x += dx / vzd * v
+      ptak.y += dy / vzd * v
+    }
+  } else {
+    ptak.x += (ptak.smer || 1) * 6 * dt
+    ptak.y -= 5 * dt
+    if (ptak.y < -3) { ptak = null; dalsiPtak = t + 20000 + Math.random() * 15000 }
+  }
+}
+
+export function kresliPtaka (ctx, S, t) {
+  if (!ptak) return
+  const px = S.ox + ptak.x * S.cell
+  const py = S.oy + ptak.y * S.cell
+  const L = Math.max(44, S.cell * 1.9)
+  const utok = ptak.faze === 'utok'
+  // stín na zemi při útoku
+  ctx.save()
+  ctx.translate(px, py)
+  ctx.scale(ptak.smer || 1, 1)
+  const mav = utok ? 0.15 : Math.sin(t / 90)
+  ctx.fillStyle = '#5b3a1e'
+  // křídla
+  ctx.beginPath()
+  ctx.moveTo(-L * 0.1, 0)
+  ctx.quadraticCurveTo(-L * 0.3, -L * 0.5 * mav - L * 0.1, -L * 0.65, -L * 0.45 * mav)
+  ctx.quadraticCurveTo(-L * 0.3, L * 0.05, L * 0.05, L * 0.05)
+  ctx.moveTo(L * 0.05, 0)
+  ctx.quadraticCurveTo(L * 0.25, -L * 0.5 * mav - L * 0.1, L * 0.55, -L * 0.45 * mav)
+  ctx.quadraticCurveTo(L * 0.25, L * 0.05, -L * 0.05, L * 0.05)
+  ctx.fill()
+  // tělo, ocas, hlava
+  ctx.fillStyle = '#7a4e2a'
+  ctx.beginPath(); ctx.ellipse(0, L * 0.05, L * 0.28, L * 0.11, 0, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.moveTo(-L * 0.25, L * 0.02); ctx.lineTo(-L * 0.45, -L * 0.04); ctx.lineTo(-L * 0.45, L * 0.14); ctx.fill()
+  ctx.fillStyle = '#f2e6d0'
+  ctx.beginPath(); ctx.arc(L * 0.28, 0, L * 0.1, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#f2b51d'
+  ctx.beginPath(); ctx.moveTo(L * 0.36, -L * 0.02); ctx.lineTo(L * 0.46, L * 0.03); ctx.lineTo(L * 0.36, L * 0.05); ctx.fill()
+  ctx.fillStyle = '#111'
+  ctx.beginPath(); ctx.arc(L * 0.31, -L * 0.03, L * 0.025, 0, Math.PI * 2); ctx.fill()
+  // ulovený mravenec v drápech
+  if (ptak.nese) {
+    ctx.fillStyle = '#2b1a10'
+    ctx.beginPath(); ctx.ellipse(0, L * 0.22, L * 0.1, L * 0.05, 0, 0, Math.PI * 2); ctx.fill()
+  }
+  ctx.restore()
 }
 
 export function vSuchu (S) {

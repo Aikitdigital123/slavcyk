@@ -1,7 +1,7 @@
 // 🏰 Království kostek – stavění a opravování na jedné obrazovce
 // Bez knihoven: textury kostek se kreslí přímo v kódu (pixel art 16×16).
 
-import { aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu } from './mravenci.js'
+import { aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
 
 const COLS = 16
 const ROWS = 12
@@ -321,6 +321,8 @@ function zvuk (co, typKostky) {
     case 'tuk': ton(160, 0.06, 'square', 0.05); break
     case 'klik': ton(520, 0.04, 'sine', 0.06); break
     case 'hrom': sum(1.4, 0.5, 260); break
+    case 'krik': ton(1500, 0.35, 'sawtooth', 0.05, 0, 900); ton(1400, 0.3, 'sawtooth', 0.04, 0.25, 800); break
+    case 'smutek': ton(440, 0.18, 'triangle', 0.1); ton(330, 0.3, 'triangle', 0.1, 0.18); break
   }
 }
 
@@ -591,10 +593,12 @@ function kresli (t) {
 
   // mravenci (nad kostkami, ať jsou vidět i za bouřky)
   kresliMravence(ctx, svet(), t)
+  kresliPtaka(ctx, svet(), t)
 
   // velká zpráva uprostřed
   let hlaska = null
   if (zprava && t - zprava.t < 3500) hlaska = zprava.text
+  else if (ptakVaruje()) hlaska = '🦅 Pozor, pták! Schovej mravence!'
   else if (bourka && pocetMravencu() > 0) hlaska = '🐜 Mravenci hledají střechu!'
   else if (napovedaPryc && !mrizka.some(k => k?.t === 'mraveniste')) hlaska = 'Novinka: polož mraveniště 🐜 a cukr 🍬'
   if (hlaska) {
@@ -625,7 +629,7 @@ function kresli (t) {
   }
 
   // nápověda na začátku
-  if (!napovedaPryc) {
+  if (!napovedaPryc && !hlaska) {
     ctx.font = `bold ${Math.max(18, Math.min(30, w / 22))}px -apple-system, system-ui, sans-serif`
     ctx.fillStyle = '#fff'
     ctx.strokeStyle = 'rgba(20,40,80,.5)'
@@ -643,7 +647,7 @@ function svet () {
     bourka: !!bourka && bourkaTma(performance.now()) > 0.3,
     odmena: (fx, fy, text) => {
       mince++
-      textCastice(ox + fx * cell, oy + fy * cell, text)
+      if (text) textCastice(ox + fx * cell, oy + fy * cell, text)
       ton(1180, 0.07, 'triangle', 0.08)
       zmena()
     },
@@ -651,13 +655,17 @@ function svet () {
       jiskry(ox + fx * cell, oy + fy * cell, '#ffffff')
       zmena()
     },
-    poof: (fx, fy) => prach(ox + fx * cell, oy + fy * cell, '#ddd', 6)
+    poof: (fx, fy) => prach(ox + fx * cell, oy + fy * cell, '#ddd', 6),
+    zprava: text => { zprava = { t: performance.now(), text } },
+    zvuk
   }
 }
 
 // ---------- Aktualizace ----------
 function aktualizuj (t, dt) {
-  aktualizujMravence(svet(), t, dt)
+  const S = svet()
+  aktualizujMravence(S, t, dt)
+  aktualizujPtaka(S, t, dt)
   for (const m of mraky) {
     m.x += m.v * dt * (bourka ? 3 : 1)
     if (m.x > w + 150) { m.x = -150; m.y = 0.1 + Math.random() * 0.2 }
