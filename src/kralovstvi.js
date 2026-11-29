@@ -4,7 +4,9 @@
 import * as P from './postavy.js'
 import { textura, praskliny } from './textury.js'
 import { nastavDen, denniCas, kresliKrajinu, aktualizujObdobi, kresliObdobi, kresliSvetlusky } from './krajina.js'
-import { objev, udalost, obdobi, aktualniUkol, otevriAtlas, hvezdy, maTitul } from './atlas.js'
+import { klidny, pomaleji, uroven, bleskNe, dilnaVidena } from './nastaveni.js'
+import { rada, nastavKresleniFandy, otevriDilnu } from './napoveda.js'
+import { rok, objev, udalost, obdobi, aktualniUkol, otevriAtlas, hvezdy, maTitul } from './atlas.js'
 import { zizalaAktivni, aktualizujPrirodu, kresliPrirodu, dohnatCas, smazPrirodu, ulozPrirodu, nactiPrirodu, novyStrom } from './priroda.js'
 import { zvuk, prostredi, nastavNaladu, nastavAktivni, prepniRezim, ikonaZvuku } from './zvuky.js'
 import { aktivniSkudce, spustSkudce as spustSkudceTyp, aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, roztrhniSit, casSiti, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
@@ -39,6 +41,7 @@ function cena (typ) {
   if ((typ === 'cukr' || typ === 'mraveniste') && !mrizka.some(k => k?.t === typ)) return 0
   return c
 }
+const VYLEPSITELNE = new Set(['drevo', 'kamen', 'cihla', 'sklo', 'strecha', 'lucerna'])
 const NASTROJE = [
   { id: 'kladivo', ikona: '🔨', nazev: 'Opravit' },
   { id: 'kybl', ikona: '💧', nazev: 'Hasit' },
@@ -256,7 +259,7 @@ function kresli (t) {
   kresliKrajinu(ctx, { w, h, cell, zem, t, tma, noc: den.noc, mlha: den.mlha, obdobi: ob, duha, den })
 
   // mraky
-  const barvaMraku = mix(mix('#ffffff', '#59606e', tma), '#2a3352', den.noc * 0.8)
+  const barvaMraku = mix(mix('#ffffff', '#a3abb8', tma), '#56607c', den.noc * 0.6)
   for (const m of mraky) kresliMrak(m.x, m.y * h, m.s * Math.max(0.8, cell / 40), barvaMraku)
 
   // ptáci
@@ -380,7 +383,23 @@ function kresli (t) {
         if (d > 35) { ctx.fillStyle = `rgba(120,0,0,${0.12 + 0.1 * Math.sin(t / 150)})`; ctx.fillRect(x, y, s, s) }
       }
       if (zaobleno) ctx.restore()
-      if (k.t === 'lucerna') lucerny.push([x + s / 2, y + s / 2])
+      const lvl = VYLEPSITELNE.has(k.t) ? uroven(k.t) : 1
+      if (lvl >= 2 && s === cell && !(k.t === 'drevo' && k.p)) {
+        const lesk = ctx.createLinearGradient(x, y, x + s, y + s)
+        lesk.addColorStop(0, 'rgba(255,255,255,.22)'); lesk.addColorStop(0.45, 'rgba(255,255,255,0)'); lesk.addColorStop(1, 'rgba(0,0,0,.12)')
+        ctx.fillStyle = lesk; ctx.fillRect(x, y, s, s)
+        if (lvl >= 3) {
+          const d = s * 0.22; const tl = Math.max(2, s * 0.06)
+          ctx.fillStyle = '#3c3f44'
+          for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + s, y, -1, 1], [x, y + s, 1, -1], [x + s, y + s, -1, -1]]) {
+            ctx.fillRect(sx > 0 ? cx : cx - d, sy > 0 ? cy : cy - tl, d, tl)
+            ctx.fillRect(sx > 0 ? cx : cx - tl, sy > 0 ? cy : cy - d, tl, d)
+          }
+          ctx.fillStyle = '#c9ccd1'
+          for (const [cx, cy] of [[x + s * 0.11, y + s * 0.11], [x + s * 0.89, y + s * 0.11], [x + s * 0.11, y + s * 0.89], [x + s * 0.89, y + s * 0.89]]) { ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.2, s * 0.03), 0, Math.PI * 2); ctx.fill() }
+        }
+      }
+      if (k.t === 'lucerna') lucerny.push([x + s / 2, y + s / 2, lvl])
       if (k.t === 'zlato') {
         const f = (t / 1400 + i * 0.37) % 1
         if (f < 0.25) {
@@ -504,8 +523,8 @@ function kresli (t) {
   if (lucerny.length) {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    for (const [x, y] of lucerny) {
-      const rr = cell * (1.8 + 0.08 * Math.sin(t / 180 + x))
+    for (const [x, y, lvl] of lucerny) {
+      const rr = cell * (1.8 + (lvl - 1) * 0.7 + 0.08 * Math.sin(t / 180 + x))
       const g = ctx.createRadialGradient(x, y, 0, x, y, rr)
       g.addColorStop(0, `rgba(255,200,80,${0.35 + Math.max(tma * 0.3, den.noc * 0.4)})`)
       g.addColorStop(1, 'rgba(255,200,80,0)')
@@ -692,7 +711,7 @@ function svet () {
     maMravence: i => vsichniMravenci().some(m => m.domov === i),
     prsi: bourkaTma(performance.now()) > 0.4,
     // když se nehraje, příroda zrychlí (po 2 minutách bez dotyku 4×)
-    zrychleni: Date.now() - posledniDotyk > 120000 ? 4 : 1,
+    zrychleni: Date.now() - posledniDotyk > (klidny() ? 240000 : 120000) ? 4 : 1,
     list: (fx, fy) => castice.push({ x: ox + fx * cell, y: oy + fy * cell, vx: (Math.random() - 0.5) * 60, vy: 20, g: 40, zivot: 1.6, max: 1.6, vel: Math.max(4, cell * 0.14), barva: '#d98a2b' }),
     roztrhniSit: (i, fx, fy) => roztrhniSit(svet(), i, fx, fy),
     padaMraveniste: i => padajici.some(p => p.bunky.some(b => b.k.t === 'mraveniste' && idx(b.r, b.c) === i)),
@@ -700,6 +719,52 @@ function svet () {
     zvuk
   }
 }
+
+function otevriDilnuHry () {
+  otevriDilnu({
+    mince: () => mince,
+    utrat: c => { if (mince < c) return false; mince -= c; zvuk('uspech'); zmena(); return true },
+    kresliKostku: (id, g) => { g.imageSmoothingEnabled = false; g.drawImage(textura(id), 0, 0, 64, 64) },
+    zmenaRezimu: () => { zvuk('klik') }
+  })
+}
+
+// 🐜 rady mravence Fandy – co dělat a čím
+let dalsiRada = 0
+let bezCukru = 0
+const TIP_OBDOBI = [
+  ['Jaro 🌱: nos nám cukr 🍬. Postav k němu cestu – vylezeme jen o jednu kostku, na vyšší zeď potřebujeme schody.', 'cukr'],
+  ['Léto ☀️: přijdou bouřky ⛈️ a žluny 🐦. Postav nad cukr a nad cestu stříšku, ať se máme kam schovat.', 'strecha'],
+  ['Podzim 🍂: myšice 🐭 kradou cukr. Dej cukr do domku s malými dvířky – my projdeme, myšice ne.', 'cukr'],
+  ['Začala zima ❄️! Postav domek se střechou a dej do něj 🏮 lucernu, jinak zmrzneme.', 'lucerna']
+]
+function rady (t) {
+  if (t < dalsiRada) return
+  dalsiRada = t + 1000
+  const ob = obdobi()
+  if (t > 2500) rada({ id: 'uvod', text: 'Ahoj Slavčyku! Já jsem mravenec Fanda 🐜. Polož kousek od mraveniště 🍬 cukr – my ho odneseme domů a ty dostaneš 🪙.', zvyrazni: 'cukr' })
+  if (t > 4000) rada({ id: `obdobi-${rok()}-${ob}`, text: TIP_OBDOBI[ob][0], zvyrazni: TIP_OBDOBI[ob][1] })
+  if (ob === 3 && pocetMravencu() > 0 && !mrizka.some(k => k?.t === 'lucerna')) rada({ id: 'zima-lucerna', text: 'Brr, je zima! Bez 🏮 lucerny pod střechou zmrzneme. Lucerna stojí 1 🪙.', zvyrazni: 'lucerna', opakovat: 75 })
+  bezCukru = mrizka.some(k => k?.t === 'cukr') ? 0 : bezCukru + 1
+  if (bezCukru > 20 && pocetMravencu() > 0) rada({ id: 'bez-cukru', text: 'Došel nám cukr! Polož nový 🍬 kousek od mraveniště.', zvyrazni: 'cukr', opakovat: 120 })
+  if (mrizka.some(k => k?.z && !k.p)) rada({ id: 'prasklina', text: 'Některá kostka praskla 🔨. Vyber kladivo a ťukni na ni – opravíš ji a dostaneš 🪙. Neopravená se časem rozpadne.', zvyrazni: 'kladivo' })
+  if (horiNeco()) rada({ id: 'ohen', text: 'Hoří! 🔥 Vyber 💧 kýbl a ťukni na oheň.', zvyrazni: 'kybl', opakovat: 120 })
+  if (casSiti(t).length) rada({ id: 'sit', text: 'Křižák upředl síť 🕸️. Smeť ji 🧹 koštětem, ať nás nechytí.', zvyrazni: 'guma' })
+  if (krtekVaruje()) rada({ id: 'krtek', text: 'Krtek hrabe k mraveništi! 🕳️ Příště dej mraveniště na kámen – tam se nedostane.', zvyrazni: 'kamen' })
+  if (ptakVaruje()) rada({ id: 'zluna', text: 'Žluna nás loví! 🐦 Postav stříšku na sloupcích – pod střechou jsme v bezpečí.', zvyrazni: 'strecha' })
+  if (bourka && mrizka.some((k, i) => k?.t === 'cukr' && nadNicNeni(i))) rada({ id: 'dest-cukr', text: 'Prší a déšť rozpouští cukr! 🌧️ Postav nad cukr stříšku.', zvyrazni: 'strecha' })
+  const sk = aktivniSkudce()
+  const TIP_SKUDCE = {
+    mys: ['Myšice jde krást cukr! 🐭 Dej cukr do domku s malými dvířky.', 'cukr'],
+    termiti: ['Kůrovec žere dřevo! 🪲 Ťukni na něj kladivem. Dřevo stav na kámen.', 'kladivo'],
+    datel: ['Strakapoud kluje strom! Postav kousek od stromu 🧑‍🌾 strašáka.', 'strasak'],
+    slimak: ['Plzák žere trávu! 🐌 Přes písek nepoleze.', 'pisek'],
+    povoden: ['Povodeň! 🌊 Na kraje postav hráz z kamene.', 'kamen']
+  }
+  if (sk && TIP_SKUDCE[sk]) rada({ id: 'skudce-' + sk, text: TIP_SKUDCE[sk][0], zvyrazni: TIP_SKUDCE[sk][1] })
+  if (t > 60000 && mince >= 15 && !dilnaVidena()) rada({ id: 'dilna', text: 'Máš už dost zlaťáků! 🪙 V 🔧 dílně (dole v paletě) vylepšíš materiál – kostky pak vydrží déle.', zvyrazni: 'dilna' })
+}
+const nadNicNeni = i => { for (let r = Math.floor(i / COLS) - 1; r >= 0; r--) if (mrizka[idx(r, i % COLS)]) return false; return true }
 
 // 📖 objev do atlasu: kartička, hvězdička a 3 zlaťáky
 const objeveno = new Set()
@@ -759,6 +824,7 @@ function novyDen () {
 function aktualizuj (t, dt) {
   if (Date.now() - posledniDotyk > NECINNOST) novyDen()
   aktualizujPady(t, dt)
+  rady(t)
   aktualizujObdobi(dt, { w, h, obdobi: obdobi(), noc: den.noc })
   if (t > 5000) { objevit('borovice'); objevit('jablon') }
   if (den.noc > 0.3) objevit('kostel')
@@ -853,7 +919,7 @@ function aktualizuj (t, dt) {
         if (vsuchu) { zvuk('opravit'); jiskry(w / 2, oy + cell * 2) }
         zmena()
       }
-      dalsiBourka = t + Math.max(35000, 80000 - postaveno() * 800) * (obdobi() === 1 ? 0.6 : 1) + Math.random() * 20000
+      dalsiBourka = t + (Math.max(35000, 80000 - postaveno() * 800) * (obdobi() === 1 ? 0.6 : 1) + Math.random() * 20000) * (klidny() ? 1.7 : 1)
       ukol('bourka')
       if (den.noc < 0.3) duhaDo = t + 15000 // po bouřce za dne duha
     }
@@ -861,7 +927,7 @@ function aktualizuj (t, dt) {
     // v zimě místo bouřek mrzne
     dalsiBourka = t + 20000
     if (!dalsiMraz) dalsiMraz = t + 30000
-    if (t > dalsiMraz && spustSkudceTyp('mraz', svet(), t)) dalsiMraz = t + 55000 + Math.random() * 20000
+    if (t > dalsiMraz && spustSkudceTyp('mraz', svet(), t)) dalsiMraz = t + (55000 + Math.random() * 20000) * (klidny() ? 1.6 : 1)
   } else if (t > dalsiBourka) {
     let postaveno = 0
     for (let i = 0; i < idx(ROWS - 2, 0); i++) if (mrizka[i]) postaveno++
@@ -889,11 +955,11 @@ function spustBourku (t) {
   for (let c = 0; c < COLS; c++) {
     for (let r = 0; r < ROWS - 2; r++) {
       const k = mrizka[idx(r, c)]
-      if (k) { if (!k.z && k.t !== 'mraveniste' && k.t !== 'cukr') vrcholy.push(idx(r, c)); break }
+      if (k) { if (!k.z && k.t !== 'mraveniste' && k.t !== 'cukr' && !bleskNe(k.t)) vrcholy.push(idx(r, c)); break }
     }
   }
   vrcholy.sort(() => Math.random() - 0.5)
-  const cile = vrcholy.slice(0, 1 + Math.floor(Math.random() * 3))
+  const cile = vrcholy.slice(0, klidny() ? 1 : 1 + Math.floor(Math.random() * 3))
   bourka = { start: t, dur: 6500, udery: cile.map((i, n) => ({ i, cas: 1600 + n * 1400, hotovo: false })) }
 }
 
@@ -1139,9 +1205,19 @@ function postavPaletu () {
     b.addEventListener('animationend', () => b.classList.remove('hop'))
     paletaEl.append(b)
   }
+  const dilna = document.createElement('button')
+  dilna.className = 'slot nastroj dilna-btn'
+  dilna.type = 'button'
+  dilna.dataset.id = 'dilna'
+  dilna.setAttribute('aria-label', 'Dílna – vylepšení materiálů')
+  dilna.title = 'Dílna'
+  dilna.textContent = '🔧'
+  paletaEl.append(dilna)
   paletaEl.addEventListener('click', e => {
     const b = e.target.closest('.slot')
-    if (b) vyber(b.dataset.id)
+    if (!b) return
+    if (b.dataset.id === 'dilna') { zvuk('klik'); otevriDilnuHry(); return }
+    vyber(b.dataset.id)
   })
   vyber(vybrano)
 }
@@ -1210,6 +1286,7 @@ function priprav () {
     if (kresba) kresba()
     g.restore()
   }
+  nastavKresleniFandy(g => P.mravenec(g, 90, { t: performance.now(), faze: 1, id: 3 }))
   document.getElementById('atlasBtn').addEventListener('click', () => {
     otevriAtlas({ kresliIkonu: nakresliIkonu, novySvet: () => { if (confirm('Začít úplně nový svět? Tohle království zmizí (atlas zůstane).')) novyDen() } })
   })
@@ -1244,7 +1321,7 @@ export function spustHru () {
   bezi = true
   nastavAktivni(true)
   posledni = performance.now()
-  if (!dalsiBourka) dalsiBourka = posledni + 30000
+  if (!dalsiBourka) dalsiBourka = posledni + (klidny() ? 90000 : 30000)
   cancelAnimationFrame(rafId)
   rafId = requestAnimationFrame(smycka)
 }

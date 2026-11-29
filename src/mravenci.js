@@ -1,3 +1,4 @@
+import { klidny, pomaleji } from './nastaveni.js'
 import { mravenec as kresliMravenecTelo, dravec as kresliDravce } from './postavy.js'
 // 🐜 Mravenci – chodí po kostkách, nosí cukr domů a při bouřce se schovávají pod střechu.
 // Vylezou jen o jednu kostku nahoru, na vyšší zeď potřebují schody nebo dveře.
@@ -175,7 +176,7 @@ export function aktualizujMravence (S, t, dt) {
   if (S.mrizka.some(k => k?.t === 'cukr') || mravenci.some(m => m.nese)) hlad = 0
   else {
     hlad += dt
-    if (hlad > 30 && mravenci.length > 3) {
+    if (hlad > 30 * pomaleji() && mravenci.length > 3) {
       hlad = 0
       const odchazi = mravenci.find(m => !m.doma) || mravenci[0]
       mravenci = mravenci.filter(m => m !== odchazi)
@@ -233,11 +234,11 @@ export const ptakVaruje = () => !!ptak && ptak.faze === 'varovani'
 function pristiPtak (t) {
   const n = mravenci.length
   const zaklad = n <= 3 ? 40000 : Math.max(12000, 38000 - (n - 3) * 2600)
-  return t + zaklad + Math.random() * 8000
+  return t + (zaklad + Math.random() * 8000) * (klidny() ? 1.8 : 1)
 }
 
 export function aktualizujPtaka (S, t, dt) {
-  if (!dalsiPtak) dalsiPtak = t + 20000
+  if (!dalsiPtak) dalsiPtak = t + (klidny() ? 60000 : 20000)
   if (!ptak) {
     if (t < dalsiPtak || S.bourka) return
     // ohleduplnost: malou kolonii pták nechá být
@@ -245,7 +246,7 @@ export function aktualizujPtaka (S, t, dt) {
     const venku = mravenci.filter(m => !m.doma && !kryta(S, m.r, m.c))
     if (!venku.length) { dalsiPtak = t + 5000; return }
     // velká kolonie láká dravce, který loví dvakrát
-    ptak = { faze: 'varovani', t0: t, x: -2, y: 1, cil: null, zbyva: mravenci.length >= 10 ? 2 : 1 }
+    ptak = { faze: 'varovani', t0: t, x: -2, y: 1, cil: null, zbyva: mravenci.length >= 10 && !klidny() ? 2 : 1 }
     S.zvuk('zluna')
     return
   }

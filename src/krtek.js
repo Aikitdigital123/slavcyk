@@ -1,3 +1,4 @@
+import { klidny, pomaleji } from './nastaveni.js'
 import { krtek as kresliKrtekTelo } from './postavy.js'
 // 🐹 Krtek – podhrabe se pod zemí k mraveništi a rozhrabe ho.
 // Ochrana: mraveniště postavené na kameni, cihle nebo zlatě – krtek narazí a odejde.
@@ -10,7 +11,7 @@ export function smazKrtka () { krtek = null; dalsi = 0 }
 export const krtekVaruje = () => !!krtek && krtek.faze === 'jde'
 
 export function aktualizujKrtka (S, t, dt) {
-  if (!dalsi) dalsi = t + 45000
+  if (!dalsi) dalsi = t + (klidny() ? 120000 : 45000)
   if (!krtek) {
     if (t < dalsi) return
     const hnizda = []
@@ -55,7 +56,7 @@ export function aktualizujKrtka (S, t, dt) {
     if (k.x < -3 || k.x > S.COLS + 3) {
       krtek = null
       const hnizd = S.mrizka.filter(b => b?.t === 'mraveniste').length
-      dalsi = t + Math.max(35000, 80000 - 15000 * (hnizd - 1)) + Math.random() * 20000
+      dalsi = t + (Math.max(35000, 80000 - 15000 * (hnizd - 1)) + Math.random() * 20000) * pomaleji()
     }
   }
 }

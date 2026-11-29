@@ -36,6 +36,7 @@ try { const d = JSON.parse(localStorage.getItem(KLIC)); if (d && typeof d === 'o
 function uloz () { try { localStorage.setItem(KLIC, JSON.stringify(stav)) } catch {} }
 
 export const obdobi = () => stav.obdobi
+export const rok = () => stav.rok || 1
 export const hvezdy = () => Object.keys(stav.objevy).length + stav.bonus
 export const pocetObjevu = () => Object.keys(stav.objevy).length
 export const maTitul = () => stav.titul

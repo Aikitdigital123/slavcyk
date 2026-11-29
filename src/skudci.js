@@ -1,3 +1,4 @@
+import { klidny, pomaleji, nehori, kurovecNe, mrazNe, dosahLucerny } from './nastaveni.js'
 // 🐞 Škůdci – ničí, co Slavčyk postaví. Proti každému je stavební obrana.
 //  🐭 myš      krade cukr            → domek s nízkými dvířky (myš se neprotáhne, mravenci ano)
 //  🔥 oheň     pálí dřevo a listí     → kámen/cihla mezi dřevem, kýbl 💧, déšť
@@ -139,7 +140,7 @@ export function spustSkudce (typ, S, t) {
 }
 
 export function aktualizujSkudce (S, t, dt) {
-  if (!dalsi) dalsi = t + 25000
+  if (!dalsi) dalsi = t + (klidny() ? 90000 : 25000)
   // pavučiny zmizí, když se do buňky postaví kostka
   for (const [i, vznik] of site) {
     if ((S.mrizka[i] && S.mrizka[i].t !== 'mraveniste') || t - vznik > ZIVOT_SITE) site.delete(i)
@@ -156,7 +157,7 @@ export function aktualizujSkudce (S, t, dt) {
 
   if (!akce && t > dalsi && !S.bourka) {
     // začátečník má klid: škůdci až od 12 postavených kostek
-    if (postaveno(S) < 12) { dalsi = t + 10000; return }
+    if (postaveno(S) < (klidny() ? 20 : 12)) { dalsi = t + 10000; return }
     // roční období a noc mění, kdo přichází
     const VAHY = [
       { slimak: 3, pavouk: 1, datel: 2, mys: 1, ohen: 1, termiti: 1, povoden: 2, mraz: 0 }, // jaro
@@ -175,7 +176,7 @@ export function aktualizujSkudce (S, t, dt) {
   }
   if (akce && AKCE[akce.typ].krok(S, t, dt, akce)) {
     akce = null
-    dalsi = t + Math.max(25000, 60000 - postaveno(S) * 500) + Math.random() * 15000
+    dalsi = t + (Math.max(25000, 60000 - postaveno(S) * 500) + Math.random() * 15000) * pomaleji()
   }
 }
 
@@ -204,7 +205,7 @@ function aktualizujOhen (S, t, dt) {
   }
   for (const [i, cas] of [...ohne]) {
     const k = S.mrizka[i]
-    if (!k || !HORLAVE.has(k.t)) { ohne.delete(i); continue }
+    if (!k || !HORLAVE.has(k.t) || nehori(k.t)) { ohne.delete(i); continue }
     const novy = cas + dt
     ohne.set(i, novy)
     const r = Math.floor(i / S.COLS); const c = i % S.COLS
@@ -214,10 +215,10 @@ function aktualizujOhen (S, t, dt) {
       for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
         const sk = blok(S, rr, cc)
         const si = rr * S.COLS + cc
-        if (sk && HORLAVE.has(sk.t) && !ohne.has(si) && ohne.size < 30 && Math.random() < 0.55) ohne.set(si, 0)
+        if (sk && HORLAVE.has(sk.t) && !nehori(sk.t) && !ohne.has(si) && ohne.size < 30 && Math.random() < (klidny() ? 0.25 : 0.55)) ohne.set(si, 0)
       }
     }
-    if (novy > 5.5) {
+    if (novy > (klidny() ? 9 : 5.5)) {
       S.mrizka[i] = null
       ohne.delete(i)
       S.prachG(c + 0.5, r + 0.5, '#555', 10)
@@ -362,7 +363,7 @@ function kresliPavouka (ctx, x, y, c, faze) {
 }
 
 // ---------- jednotliví škůdci ----------
-const zraneneDrevo = S => vsechny(S, (k, i) => {
+const zraneneDrevo = S => kurovecNe('drevo') ? [] : vsechny(S, (k, i) => {
   if (k.t !== 'drevo') return false
   const r = Math.floor(i / S.COLS); const c = i % S.COLS
   const pod = blok(S, r + 1, c)
@@ -392,7 +393,7 @@ const AKCE = {
       for (const [r, c] of [[w.r, w.c - 1], [w.r, w.c + 1], [w.r + 1, w.c]]) {
         const k = blok(S, r, c)
         if (k?.t === 'cukr') {
-          k.hp = (k.hp ?? 10) - 4
+          k.hp = (k.hp ?? 10) - (klidny() ? 2 : 4)
           if (k.hp <= 0) S.mrizka[r * S.COLS + c] = null
           a.nese = true; a.odchod = true
           S.zvuk('pisk')
@@ -419,9 +420,9 @@ const AKCE = {
 
   // 🔥 OHEŇ – suchý blesk zapálí dřevo nebo listí
   ohen: {
-    lze: S => vsechny(S, (k, i) => HORLAVE.has(k.t) && nadNicNeni(S, Math.floor(i / S.COLS), i % S.COLS)).length > 0,
+    lze: S => vsechny(S, (k, i) => HORLAVE.has(k.t) && !nehori(k.t) && nadNicNeni(S, Math.floor(i / S.COLS), i % S.COLS)).length > 0,
     start (S, t, a) {
-      const cile = vsechny(S, (k, i) => HORLAVE.has(k.t) && nadNicNeni(S, Math.floor(i / S.COLS), i % S.COLS))
+      const cile = vsechny(S, (k, i) => HORLAVE.has(k.t) && !nehori(k.t) && nadNicNeni(S, Math.floor(i / S.COLS), i % S.COLS))
       if (!cile.length) return false
       const i = nahodny(cile)
       S.blesk((i % S.COLS) + 0.5, Math.floor(i / S.COLS) + 0.5)
@@ -446,13 +447,13 @@ const AKCE = {
       a.cas += dt
       const r = Math.floor(a.i / S.COLS); const c = a.i % S.COLS
       if (Math.random() < dt * 4) S.prachG(c + 0.5, r + 0.8, '#c08a4f', 1)
-      if (a.cas < 6) return false
+      if (a.cas < 6 * pomaleji()) return false
       S.mrizka[a.i] = null
       S.prachG(c + 0.5, r + 0.5, '#c08a4f', 14)
       S.zvuk('bourat', 'drevo')
       a.snedeno++
       S.zmena()
-      if (a.snedeno < 3 && blok(S, r - 1, c)?.t === 'drevo') { a.i -= S.COLS; a.cas = 0; return false }
+      if (a.snedeno < (klidny() ? 1 : 3) && blok(S, r - 1, c)?.t === 'drevo') { a.i -= S.COLS; a.cas = 0; return false }
       S.zprava('🪲 Kůrovec sežral dřevo! Příště dej pod dřevo kámen.')
       return true
     },
@@ -515,13 +516,13 @@ const AKCE = {
       const pred = a.cas
       a.cas += dt
       if (Math.floor(a.cas / 0.35) > Math.floor(pred / 0.35)) { S.zvuk('tuk'); S.prachG(c + 0.5 + a.smer * -0.4, r + 0.6, S.mrizka[a.i].t === 'listi' ? '#43a047' : '#c08a4f', 2) }
-      if (a.cas < 3.5) return false
+      if (a.cas < (klidny() ? 5.5 : 3.5)) return false
       S.mrizka[a.i] = null
       S.prachG(c + 0.5, r + 0.5, '#43a047', 12)
       a.snedeno++
       S.zmena()
       const dalsiCil = [[r, c - 1], [r, c + 1], [r + 1, c], [r - 1, c]].find(([rr, cc]) => ['listi', 'drevo'].includes(blok(S, rr, cc)?.t))
-      if (a.snedeno < 3 && dalsiCil) { a.i = dalsiCil[0] * S.COLS + dalsiCil[1]; a.faze = 'leti'; return false }
+      if (a.snedeno < (klidny() ? 1 : 3) && dalsiCil) { a.i = dalsiCil[0] * S.COLS + dalsiCil[1]; a.faze = 'leti'; return false }
       S.zprava('🐦 Strakapoud ničil strom! Postav k němu strašáka.')
       a.faze = 'pryc'; a.smer = a.smer || 1
       return false
@@ -586,7 +587,7 @@ const AKCE = {
           if (volna(S, r, c) && pevna(S, r + 1, c) && !S.mrizka[i] && !site.has(i)) cesty.push(i)
         }
       }
-      const tma = cesty.filter(i => !lucernaBlizko(S, i, 2))
+      const tma = cesty.filter(i => !lucernaBlizko(S, i, dosahLucerny()))
       if (!tma.length) {
         if (!cesty.length) return false
         S.zprava('🛡️ Křižák se bojí světla! +1 🪙')
@@ -641,7 +642,7 @@ const AKCE = {
     lze: S => S.mrizka.some(k => k && (k.t === 'mraveniste' || k.t === 'cukr')),
     start (S, t, a) {
       const r0 = S.ROWS - 3
-      const radky = Math.random() < 0.5 ? [r0] : [r0, r0 - 1]
+      const radky = klidny() || Math.random() < 0.5 ? [r0] : [r0, r0 - 1]
       voda = { radky, uroven: 0, bunky: zaplav(S, radky) }
       a.skoda = false
       S.zvuk('voda')
@@ -689,12 +690,12 @@ const AKCE = {
       for (const v of a.vločky) { v.y += v.v * dt; if (v.y > 1) v.y -= 1 }
       if (d > 3 && !a.zasah) {
         a.zasah = true
-        for (const i of vsechny(S, k => k.t === 'sklo' && !k.z)) if (!lucernaBlizko(S, i, 2)) S.mrizka[i].z = true
+        for (const i of vsechny(S, k => k.t === 'sklo' && !k.z && !mrazNe('sklo'))) if (!lucernaBlizko(S, i, dosahLucerny())) S.mrizka[i].z = true
         let teplo = 0; let zima = 0
         for (const m of vsichniMravenci()) {
           if (m.doma) { teplo++; continue }
           const i = m.r * S.COLS + m.c
-          if (kryta(S, m.r, m.c) && lucernaBlizko(S, i, 3)) teplo++
+          if (kryta(S, m.r, m.c) && lucernaBlizko(S, i, dosahLucerny() + 1)) teplo++
           else { m.zmrzly = true; zima++ }
         }
         a.teplo = teplo; a.zima = zima

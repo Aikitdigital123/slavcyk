@@ -1,3 +1,4 @@
+import { pomaleji, odolnost, zizalyNe } from './nastaveni.js'
 // 🍂 Příroda – přírodní koloběh a samovyrovnání.
 // Postavené kostky stárnou a bez opravy se rozpadnou, strom roste/stárne/usychá,
 // díry v zemi zarostou, žížaly podrývají kámen. Mapa se tak sama vrací do přírodního stavu.
@@ -47,7 +48,7 @@ function starnuti (S) {
     const r = Math.floor(i / S.COLS); const c = i % S.COLS
     if (k.z) {
       k.zDoba = (k.zDoba || 0) + 1
-      if (k.zDoba > ROZPAD) {
+      if (k.zDoba > ROZPAD * pomaleji()) {
         S.mrizka[i] = null
         S.prachG(c + 0.5, r + 0.5, S.barva(k.t), 12)
         S.zvuk('bourat', k.t)
@@ -58,7 +59,7 @@ function starnuti (S) {
     }
     if (k.p) return // přírodní kostky mají vlastní koloběh
     if (k.t === 'mraveniste' && S.maMravence(i)) return // mravenci se o mraveniště starají
-    let sance = (S.zrychleni || 1) / (ZIVOT[k.t] || 300)
+    let sance = (S.zrychleni || 1) / ((ZIVOT[k.t] || 300) * odolnost(k.t) * pomaleji())
     if (S.prsi && MOKNE.has(k.t) && nadNic(S, r, c)) sance *= 3
     if (Math.random() < sance) {
       k.z = true; k.zDoba = 0
@@ -170,10 +171,10 @@ function zizaly (S, t) {
   }
   if (!dalsiZizala) dalsiZizala = t + 40000
   if (t < dalsiZizala) return
-  dalsiZizala = t + 35000 + Math.random() * 25000
+  dalsiZizala = t + (35000 + Math.random() * 25000) * pomaleji()
   const cile = []
   S.mrizka.forEach((k, i) => {
-    if (!k || k.p || k.z || !['kamen', 'cihla', 'zlato'].includes(k.t)) return
+    if (!k || k.p || k.z || !['kamen', 'cihla', 'zlato'].includes(k.t) || zizalyNe(k.t)) return
     const pod = S.mrizka[i + S.COLS]
     if (pod && (pod.t === 'hlina' || pod.t === 'trava')) cile.push(i)
   })
