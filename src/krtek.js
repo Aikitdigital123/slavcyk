@@ -43,7 +43,7 @@ export function aktualizujKrtka (S, t, dt) {
         k.faze = 'vylez'; k.t0 = t
         S.prachG(k.ca + 0.5, k.ra + 0.5, '#9a6a3a', 18)
         S.zvuk('bourat')
-        S.zprava('🐹 Krtek rozhrabal mraveniště! Dej ho na kámen.')
+        S.zprava('🕳️ Krtek rozhrabal mraveniště! Dej ho na kámen.')
         S.zmena()
       }
     }

@@ -196,6 +196,8 @@ let bourka = null
 let blesk = null
 let dalsiBourka = 0
 let zprava = null
+let zobrazeniMravenci = -1
+let mravenciEl
 
 const idx = (r, c) => r * COLS + c
 
@@ -290,6 +292,25 @@ function audio () {
     return ac
   } catch { return null }
 }
+// iPad/iPhone pustí zvuk až po skutečném ťuknutí – odemkneme ho tichým tónem
+function odemkniZvuk () {
+  const a = audio()
+  if (!a) return
+  try {
+    const b = a.createBuffer(1, 1, 22050)
+    const src = a.createBufferSource()
+    src.buffer = b
+    src.connect(a.destination)
+    src.start(0)
+  } catch {}
+  if (a.state === 'running') {
+    window.removeEventListener('touchend', odemkniZvuk, true)
+    window.removeEventListener('click', odemkniZvuk, true)
+  }
+}
+window.addEventListener('touchend', odemkniZvuk, true)
+window.addEventListener('click', odemkniZvuk, true)
+
 function ton (f, dur, typ = 'triangle', hlasitost = 0.12, zpozdeni = 0, f2) {
   const a = audio(); if (!a) return
   const t0 = a.currentTime + zpozdeni
@@ -505,6 +526,17 @@ function kresli (t) {
         kladiva.push([x + s / 2, y])
       }
       if (k.t === 'lucerna') lucerny.push([x + s / 2, y + s / 2])
+      if (k.t === 'zlato') {
+        const f = (t / 1400 + i * 0.37) % 1
+        if (f < 0.25) {
+          const a = Math.sin(f / 0.25 * Math.PI)
+          const gx = x + s * (0.2 + 0.6 * ((i * 0.618) % 1)); const gy = y + s * (0.25 + 0.5 * ((i * 0.382) % 1))
+          const d = s * 0.22 * a
+          ctx.fillStyle = `rgba(255,255,255,${a})`
+          ctx.fillRect(gx - d, gy - 1, d * 2, 2)
+          ctx.fillRect(gx - 1, gy - d, 2, d * 2)
+        }
+      }
     }
   }
 
@@ -612,11 +644,17 @@ function kresli (t) {
   let hlaska = null
   if (zprava && t - zprava.t < 3500) hlaska = zprava.text
   else if (ptakVaruje()) hlaska = '🦅 Pozor, pták! Schovej mravence!'
-  else if (krtekVaruje()) hlaska = '🐹 Pozor, krtek! Dej mraveniště na kámen!'
+  else if (krtekVaruje()) hlaska = '🕳️ Pozor, krtek! Dej mraveniště na kámen!'
   else if (bourka && pocetMravencu() > 0) hlaska = '🐜 Mravenci hledají střechu!'
   else if (napovedaPryc && !mrizka.some(k => k?.t === 'mraveniste')) hlaska = 'Novinka: polož mraveniště 🐜 a cukr 🍬'
   if (hlaska) {
-    ctx.font = `bold ${Math.max(17, Math.min(28, w / 24))}px -apple-system, system-ui, sans-serif`
+    let vel = Math.max(17, Math.min(28, w / 24))
+    ctx.font = `bold ${vel}px -apple-system, system-ui, sans-serif`
+    const sirka = ctx.measureText(hlaska).width
+    if (sirka > w - 32) {
+      vel = Math.max(12, vel * (w - 32) / sirka)
+      ctx.font = `bold ${vel}px -apple-system, system-ui, sans-serif`
+    }
     ctx.fillStyle = '#fff'
     ctx.strokeStyle = 'rgba(20,40,80,.55)'
     ctx.lineWidth = 4
@@ -635,7 +673,8 @@ function kresli (t) {
     const by = oy + ROWS * cell - cell * 0.9
     ctx.fillStyle = 'rgba(15,30,60,.75)'
     ctx.beginPath()
-    ctx.roundRect(w / 2 - sirkaTextu / 2 - 18, by - 26, sirkaTextu + 36, 52, 26)
+    if (ctx.roundRect) ctx.roundRect(w / 2 - sirkaTextu / 2 - 18, by - 26, sirkaTextu + 36, 52, 26)
+    else ctx.rect(w / 2 - sirkaTextu / 2 - 18, by - 26, sirkaTextu + 36, 52)
     ctx.fill()
     ctx.fillStyle = '#fff'
     ctx.fillText(info, w / 2, by + 1)
@@ -683,6 +722,12 @@ function aktualizuj (t, dt) {
   aktualizujMravence(S, t, dt)
   aktualizujPtaka(S, t, dt)
   aktualizujKrtka(S, t, dt)
+  const nm = pocetMravencu()
+  if (nm !== zobrazeniMravenci) {
+    zobrazeniMravenci = nm
+    mravenciEl.textContent = `🐜 ${nm}`
+    mravenciEl.hidden = nm === 0
+  }
   for (const m of mraky) {
     m.x += m.v * dt * (bourka ? 3 : 1)
     if (m.x > w + 150) { m.x = -150; m.y = 0.1 + Math.random() * 0.2 }
@@ -766,7 +811,7 @@ function spustBourku (t) {
   // bouřka zasáhne vždy nejvyšší kostky ve sloupcích
   const vrcholy = []
   for (let c = 0; c < COLS; c++) {
-    for (let r = 0; r < ROWS - 1; r++) {
+    for (let r = 0; r < ROWS - 2; r++) {
       const k = mrizka[idx(r, c)]
       if (k) { if (!k.z && k.t !== 'mraveniste' && k.t !== 'cukr') vrcholy.push(idx(r, c)); break }
     }
@@ -840,7 +885,12 @@ function akce (e) {
   }
 }
 
+let posledniMince = null
 function zmena () {
+  if (posledniMince !== null && mince > posledniMince) {
+    minceEl.classList.remove('puls'); void minceEl.offsetWidth; minceEl.classList.add('puls')
+  }
+  posledniMince = mince
   minceEl.textContent = `🪙 ${mince}`
   uloz()
 }
@@ -908,6 +958,8 @@ function priprav () {
   ctx = canvas.getContext('2d')
   paletaEl = document.getElementById('paleta')
   minceEl = document.getElementById('mince')
+  mravenciEl = document.getElementById('mravenciPocet')
+  minceEl.addEventListener('animationend', () => minceEl.classList.remove('puls'))
   praskliny = vyrobPraskliny()
   nacti()
   postavPaletu()
@@ -940,6 +992,13 @@ function priprav () {
     }
   })
   window.addEventListener('resize', () => { if (bezi) prizpusob() })
+  const ulozHned = () => {
+    try {
+      localStorage.setItem(KLIC, JSON.stringify({ m: mrizka.map(k => k ? k.t + (k.z ? '!' : '') : 0), mince, mravenci: true }))
+    } catch {}
+  }
+  window.addEventListener('pagehide', ulozHned)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ulozHned() })
   pripraveno = true
 }
 

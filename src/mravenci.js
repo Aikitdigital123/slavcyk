@@ -250,7 +250,14 @@ export function kresliPtaka (ctx, S, t) {
   const py = S.oy + ptak.y * S.cell
   const L = Math.max(44, S.cell * 1.9)
   const utok = ptak.faze === 'utok'
-  // stín na zemi při útoku
+  // stín na zemi při útoku – je vidět, kam pták míří
+  if (ptak.faze === 'utok' && ptak.cil) {
+    const sx = S.ox + ptak.cil.x * S.cell
+    const sy = S.oy + (ptak.cil.y + 1) * S.cell
+    const blizko = Math.max(0.2, 1 - Math.abs(sy - py) / (S.cell * 8))
+    ctx.fillStyle = `rgba(0,0,0,${0.25 * blizko})`
+    ctx.beginPath(); ctx.ellipse(sx, sy - 2, L * 0.45 * blizko + 6, L * 0.1, 0, 0, Math.PI * 2); ctx.fill()
+  }
   ctx.save()
   ctx.translate(px, py)
   ctx.scale(ptak.smer || 1, 1)

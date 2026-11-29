@@ -27,9 +27,10 @@
   <section id="hra">
     <canvas id="hraCanvas"></canvas>
     <div class="hra-horni">
-      <button id="zpet" type="button">⭐ Hvězdy</button>
+      <button id="zpet" type="button" aria-label="Hvězdy">⭐<span class="popisek">&nbsp;Hvězdy</span></button>
       <span class="titul"><img src="%BASE_URL%slavcyk.jpg" alt="" /> Království Slavčyka</span>
       <span class="vpravo">
+        <span id="mravenciPocet" class="pocitadlo" hidden>🐜 0</span>
         <span id="mince">🪙 0</span>
         <button id="bourka" type="button" aria-label="Přivolat bouřku">⛈️</button>
         <button id="zvuk" type="button" aria-label="Zvuk">🔊</button>
