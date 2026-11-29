@@ -2,6 +2,8 @@
 // Bez knihoven: textury kostek se kreslí přímo v kódu (pixel art 16×16).
 
 import * as P from './postavy.js'
+import { textura, praskliny } from './textury.js'
+import { aktualizujPrirodu, kresliPrirodu, dohnatCas, smazPrirodu, ulozPrirodu, nactiPrirodu, novyStrom } from './priroda.js'
 import { zvuk, prostredi, nastavNaladu, nastavAktivni, prepniRezim, ikonaZvuku } from './zvuky.js'
 import { aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, roztrhniSit, casSiti, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
 import { aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
@@ -27,7 +29,7 @@ const KOSTKY = [
   { id: 'lucerna', nazev: 'Lucerna', barva: '#ffd54f', ton: 600 },
   { id: 'zlato', nazev: 'Zlato', barva: '#ffd700', ton: 880 }
 ]
-const PODLE_ID = Object.fromEntries(KOSTKY.map(k => [k.id, k]))
+const PODLE_ID = Object.fromEntries([...KOSTKY, { id: 'suche', nazev: 'Suché listí', barva: '#cf7a22', ton: 380 }].map(k => [k.id, k]))
 // speciální věci se kupují za zlaťáky; cukr a mraveniště jsou zdarma, když žádné nemáš
 const CENY = { cukr: 1, lucerna: 1, strasak: 2, zlato: 2, mraveniste: 5 }
 function cena (typ) {
@@ -40,170 +42,6 @@ const NASTROJE = [
   { id: 'kybl', ikona: '💧', nazev: 'Hasit' },
   { id: 'guma', ikona: '🧹', nazev: 'Zbourat' }
 ]
-
-// ---------- Textury ----------
-function nahoda (seed) {
-  let s = seed % 2147483647
-  if (s <= 0) s += 2147483646
-  return () => (s = s * 16807 % 2147483647) / 2147483647
-}
-function hash (t) {
-  let h = 7
-  for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return h
-}
-
-const textury = {}
-function textura (id) { return textury[id] || (textury[id] = vyrobTexturu(id)) }
-
-function vyrobTexturu (id) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 16
-  const g = c.getContext('2d')
-  const r = nahoda(hash(id))
-  const vyber = a => a[Math.floor(r() * a.length)]
-  const bod = (x, y, b) => { g.fillStyle = b; g.fillRect(x, y, 1, 1) }
-  const kazdy = f => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) f(x, y) }
-  const hlina = ['#8b5a2b', '#7a4e25', '#94633a', '#6e4420']
-
-  switch (id) {
-    case 'hlina':
-      kazdy((x, y) => bod(x, y, r() < 0.06 ? '#a3a3a3' : vyber(hlina)))
-      break
-    case 'trava':
-      kazdy((x, y) => {
-        let b = vyber(hlina)
-        if (y < 3 || (y < 5 && r() < 0.55)) b = vyber(['#5cb85c', '#4caf50', '#6ccf6c', '#3e9b3e'])
-        if (y === 0 && r() < 0.3) b = '#8be08b'
-        bod(x, y, b)
-      })
-      break
-    case 'kamen':
-      kazdy((x, y) => {
-        let b = vyber(['#8a8a8a', '#7d7d7d', '#969696', '#838383'])
-        if (x === 0 || y === 0) b = '#a8a8a8'
-        if (x === 15 || y === 15) b = '#5f5f5f'
-        bod(x, y, b)
-      })
-      for (let i = 0; i < 3; i++) {
-        let x = 2 + Math.floor(r() * 11); let y = 2 + Math.floor(r() * 11)
-        for (let k = 0; k < 4; k++) {
-          bod(x, y, '#666')
-          x = Math.min(14, x + (r() < 0.5 ? 1 : 0))
-          y = Math.max(1, Math.min(14, y + (r() < 0.5 ? 1 : -1)))
-        }
-      }
-      break
-    case 'cihla':
-      kazdy((x, y) => {
-        const rada = Math.floor(y / 4)
-        const xx = (x + (rada % 2) * 4) % 8
-        const spara = y % 4 === 3 || xx === 7
-        bod(x, y, spara ? vyber(['#d6ccbf', '#cbbfb0']) : vyber(['#b5452f', '#a63d29', '#c04e36', '#9c3a26']))
-      })
-      break
-    case 'drevo':
-      kazdy((x, y) => {
-        const prkno = Math.floor(y / 4)
-        let b = ['#c08a4f', '#b07a42', '#cc955a', '#b98349'][prkno]
-        if (y % 4 === 3) b = '#7a5230'
-        else if (r() < 0.12) b = '#9c6a38'
-        bod(x, y, b)
-      })
-      for (let p = 0; p < 4; p++) { bod(1, p * 4 + 1, '#4a4a4a'); bod(14, p * 4 + 1, '#4a4a4a') }
-      break
-    case 'sklo':
-      g.fillStyle = 'rgba(190,230,255,0.35)'
-      g.fillRect(0, 0, 16, 16)
-      g.fillStyle = 'rgba(235,248,255,0.95)'
-      g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16)
-      for (let i = 0; i < 5; i++) { bod(3 + i, 9 - i, 'rgba(255,255,255,.85)'); bod(7 + i, 12 - i, 'rgba(255,255,255,.55)') }
-      break
-    case 'strecha':
-      kazdy((x, y) => {
-        const rada = Math.floor(y / 4)
-        const xx = (x + (rada % 2) * 2) % 4
-        let b = vyber(['#8e2b22', '#97302a', '#86271f'])
-        if (y % 4 === 3) b = '#5e1c16'
-        else if (y % 4 === 0 && (xx === 1 || xx === 2)) b = '#b5463a'
-        else if (xx === 0) b = '#6f211a'
-        bod(x, y, b)
-      })
-      break
-    case 'listi':
-      kazdy((x, y) => bod(x, y, r() < 0.1 ? '#1b5e20' : vyber(['#2e7d32', '#388e3c', '#43a047', '#4caf50'])))
-      for (let i = 0; i < 4; i++) bod(Math.floor(r() * 16), Math.floor(r() * 16), '#d84343') // jablíčka
-      break
-    case 'pisek':
-      kazdy((x, y) => bod(x, y, r() < 0.05 ? '#c9b26a' : vyber(['#e8d38c', '#dcc67c', '#f0dc98', '#e3cd85'])))
-      break
-    case 'lucerna':
-      g.fillStyle = '#3b2f2f'; g.fillRect(0, 0, 16, 16)
-      kazdy((x, y) => { if (x >= 3 && x <= 12 && y >= 3 && y <= 13) bod(x, y, vyber(['#ffd54f', '#ffe082', '#ffca28', '#fff1a8'])) })
-      g.fillStyle = '#3b2f2f'; g.fillRect(7, 3, 2, 11); g.fillRect(3, 8, 10, 1)
-      g.fillStyle = '#5a4a3a'; g.fillRect(2, 0, 12, 2)
-      g.fillStyle = '#fff8d6'; g.fillRect(4, 4, 2, 2)
-      break
-    case 'strasak':
-      g.fillStyle = '#7a5230'; g.fillRect(7, 5, 2, 11)
-      g.fillStyle = '#d9b45a'; g.fillRect(1, 7, 14, 2)
-      bod(0, 7, '#e8cc7a'); bod(0, 9, '#e8cc7a'); bod(15, 6, '#e8cc7a'); bod(15, 9, '#e8cc7a')
-      g.fillStyle = '#3e7cc4'; g.fillRect(5, 8, 6, 5)
-      g.fillStyle = '#e9d7a8'; g.fillRect(5, 2, 6, 5)
-      bod(6, 4, '#222'); bod(9, 4, '#222'); g.fillStyle = '#b5463a'; g.fillRect(7, 5, 2, 1)
-      g.fillStyle = '#5a3a1e'; g.fillRect(3, 1, 10, 1); g.fillRect(5, 0, 6, 1)
-      break
-    case 'mraveniste':
-      // kopeček hlíny s dírou, pozadí průhledné
-      for (let y = 5; y < 16; y++) {
-        const pul = Math.min(8, 1.5 + (y - 5) * 0.75)
-        for (let x = 0; x < 16; x++) {
-          if (Math.abs(x + 0.5 - 8) <= pul) bod(x, y, r() < 0.12 ? '#c9a06a' : vyber(['#9a6a3a', '#8b5e33', '#a87545', '#7d5330']))
-        }
-      }
-      g.fillStyle = '#2a1608'; g.fillRect(7, 8, 2, 2)
-      g.fillStyle = '#3e9b3e'; g.fillRect(1, 14, 1, 2); g.fillRect(14, 13, 1, 3); g.fillRect(4, 12, 1, 1)
-      break
-    case 'cukr':
-      kazdy((x, y) => {
-        let b = vyber(['#ffffff', '#f6f8fb', '#eef2f6', '#fbfcfe'])
-        if (x === 0 || y === 0) b = '#ffffff'
-        if (x === 15 || y === 15) b = '#c9d3de'
-        if (r() < 0.04) b = '#d6e8ff'
-        bod(x, y, b)
-      });
-      [[4, 4], [11, 6], [6, 11]].forEach(([x, y]) => { bod(x, y, '#9fd0ff'); bod(x + 1, y, '#ffffff') })
-      break
-    case 'zlato':
-      kazdy((x, y) => {
-        let b = vyber(['#ffd700', '#f5c400', '#ffdf33', '#e6b800'])
-        if (x === 0 || y === 0) b = '#fff3a0'
-        if (x === 15 || y === 15) b = '#b8860b'
-        bod(x, y, b)
-      });
-      [[3, 3], [4, 3], [3, 4], [11, 10], [12, 11]].forEach(([x, y]) => bod(x, y, '#ffffff'))
-      break
-  }
-  return c
-}
-
-function vyrobPraskliny () {
-  const c = document.createElement('canvas')
-  c.width = c.height = 16
-  const g = c.getContext('2d')
-  const r = nahoda(99)
-  g.fillStyle = 'rgba(30,20,10,.85)'
-  const smery = [[1, 1], [-1, 1], [1, -1], [-1, -1]]
-  for (const [sx, sy] of smery) {
-    let x = 8; let y = 8
-    for (let k = 0; k < 8; k++) {
-      g.fillRect(x, y, 1, 1)
-      if (r() < 0.75) x += sx
-      if (r() < 0.75) y += sy
-    }
-  }
-  return c
-}
 
 // ---------- Stav ----------
 let mrizka = []
@@ -227,7 +65,9 @@ const idx = (r, c) => r * COLS + c
 
 function vychoziSvet () {
   mrizka = new Array(ROWS * COLS).fill(null)
-  const dej = (r, c, t) => { mrizka[idx(r, c)] = { t, z: false } }
+  const dej = (r, c, t) => { mrizka[idx(r, c)] = { t, z: false, p: true } }
+  smazPrirodu()
+  novyStrom(2)
   for (let c = 0; c < COLS; c++) { dej(ROWS - 1, c, 'hlina'); dej(ROWS - 2, c, 'trava') }
   // stromek
   dej(ROWS - 3, 2, 'drevo'); dej(ROWS - 4, 2, 'drevo')
@@ -236,7 +76,7 @@ function vychoziSvet () {
   // kamínky
   dej(ROWS - 3, 12, 'kamen'); dej(ROWS - 3, 13, 'kamen'); dej(ROWS - 4, 13, 'kamen')
   dej(ROWS - 3, 5, 'mraveniste')
-  dej(ROWS - 3, 9, 'cukr')
+  mrizka[idx(ROWS - 3, 9)] = { t: 'cukr', z: false }
   mince = 10
 }
 
@@ -248,10 +88,12 @@ function nacti () {
     if (d && !stary && Array.isArray(d.m) && d.m.length === ROWS * COLS) {
       mrizka = d.m.map(v => {
         if (!v) return null
-        const z = v.endsWith('!')
-        const t = z ? v.slice(0, -1) : v
-        return PODLE_ID[t] ? { t, z } : null
+        let t = v; let z = false; let p = false
+        while (t.endsWith('!') || t.endsWith('~')) { if (t.endsWith('!')) z = true; else p = true; t = t.slice(0, -1) }
+        return PODLE_ID[t] ? { t, z, p } : null
       })
+      nactiPrirodu(d.priroda)
+      dohnatCas({ mrizka, ROWS, COLS }, Date.now() - d.cas)
       mince = Number(d.mince) || 0
       napovedaPryc = true
       if (!d.mravenci) pridejMravence()
@@ -294,15 +136,17 @@ function pridejMravence () {
   uloz()
 }
 
+const kodKostky = k => (k && !k.rezervace) ? k.t + (k.z ? '!' : '') + (k.p ? '~' : '') : 0
 let casUlozeni = null
 function uloz () {
   clearTimeout(casUlozeni)
   casUlozeni = setTimeout(() => {
     try {
       localStorage.setItem(KLIC, JSON.stringify({
-        m: mrizka.map(k => k ? k.t + (k.z ? '!' : '') : 0),
+        m: mrizka.map(kodKostky),
         mince,
         mravenci: true,
+        priroda: ulozPrirodu(),
         cas: Date.now()
       }))
     } catch {}
@@ -378,10 +222,10 @@ function krytaBunka (r, c) {
   return false
 }
 
+const MATERIAL_ZEM = new Set(['hlina', 'trava'])
 const nepruhledne = k => k && k.t !== 'sklo' && k.t !== 'lucerna' && k.t !== 'mraveniste'
 
 // ---------- Hlavní kreslení ----------
-let praskliny
 function kresli (t) {
   const tma = bourkaTma(t)
   ctx.imageSmoothingEnabled = false
@@ -435,10 +279,19 @@ function kresli (t) {
   for (let c = odC; c < doC; c++) {
     const x = ox + c * cell
     if (c < 0 || c >= COLS) {
-      ctx.drawImage(textura('trava'), x, oy + (ROWS - 2) * cell, cell, cell)
-      ctx.drawImage(textura('hlina'), x, oy + (ROWS - 1) * cell, cell, cell)
+      ctx.drawImage(textura('trava', c * 7), x, oy + (ROWS - 2) * cell, cell, cell)
+      ctx.drawImage(textura('hlina', c * 5), x, oy + (ROWS - 1) * cell, cell, cell)
     }
-    for (let y = oy + ROWS * cell; y < h; y += cell) ctx.drawImage(textura('hlina'), x, y, cell, cell)
+    for (let y = oy + ROWS * cell, n = 0; y < h; y += cell, n++) ctx.drawImage(textura('hlina', c * 3 + n), x, y, cell, cell)
+  }
+
+  // stíny kostek na pozadí (hloubka)
+  ctx.fillStyle = 'rgba(10,20,40,.16)'
+  const sv = Math.max(2, cell * 0.08)
+  for (let i = 0; i < ROWS * COLS; i++) {
+    const k = mrizka[i]
+    if (!k || k.t === 'sklo' || k.t === 'mraveniste' || k.t === 'strasak') continue
+    ctx.fillRect(ox + (i % COLS) * cell + sv, oy + Math.floor(i / COLS) * cell + sv, cell, cell)
   }
 
   // kostky
@@ -471,18 +324,23 @@ function kresli (t) {
       // tráva pod jinou kostkou zhnědne na hlínu
       let typ = k.t
       if (typ === 'trava' && r > 0 && nepruhledne(mrizka[idx(r - 1, c)])) typ = 'hlina'
-      ctx.drawImage(textura(typ), x, y, s, s)
-      // jemný stín od kostky nad touto
-      const nad = r > 0 ? mrizka[idx(r - 1, c)] : null
-      if (nad && nad.t !== 'sklo' && s === cell) {
-        ctx.fillStyle = 'rgba(0,0,0,.14)'
-        ctx.fillRect(x, y, s, Math.max(2, cell * 0.09))
+      ctx.drawImage(textura(typ, (i * 2654435761) >>> 0), x, y, s, s)
+      // světlo a stín na hranách: světlá horní hrana pod širým nebem, tmavší hrany do prázdna
+      if (s === cell && k.t !== 'mraveniste' && k.t !== 'strasak' && k.t !== 'sklo') {
+        const lem = Math.max(1.5, cell * 0.05)
+        const nad = r > 0 ? mrizka[idx(r - 1, c)] : null
+        // stejný materiál vedle sebe splyne, jiný materiál dostane jemný přechod
+        const jiny = b => b && b.t !== k.t && !(MATERIAL_ZEM.has(b.t) && MATERIAL_ZEM.has(k.t))
+        if (!nad || nad.t === 'sklo') { ctx.fillStyle = 'rgba(255,255,240,.22)'; ctx.fillRect(x, y, s, lem) } else if (jiny(nad)) { ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(x, y, s, lem * 1.4) }
+        if (c > 0 && !mrizka[idx(r, c - 1)]) { ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(x, y, lem, s) }
+        if (c < COLS - 1 && !mrizka[idx(r, c + 1)]) { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + s - lem, y, lem, s) }
+        if (r < ROWS - 1 && !mrizka[idx(r + 1, c)]) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, y + s - lem, s, lem) }
       }
       if (k.z) {
-        ctx.drawImage(praskliny, x, y, s, s)
-        ctx.fillStyle = 'rgba(0,0,0,.2)'
-        ctx.fillRect(x, y, s, s)
-        kladiva.push([x + s / 2, y])
+        const d = k.zDoba || 0
+        ctx.drawImage(praskliny(d < 15 ? 0 : d < 30 ? 1 : 2), x, y, s, s)
+        if (d > 35) { ctx.fillStyle = `rgba(120,0,0,${0.12 + 0.1 * Math.sin(t / 150)})`; ctx.fillRect(x, y, s, s) }
+        kladiva.push([x + s / 2, y, d > 35])
       }
       if (k.t === 'lucerna') lucerny.push([x + s / 2, y + s / 2])
       if (k.t === 'zlato') {
@@ -499,8 +357,9 @@ function kresli (t) {
     }
   }
 
-  // padající kusy
+  // padající kusy a žížaly
   kresliPady()
+  kresliPrirodu(ctx, svet(), t)
 
   // bouřkové ztmavení
   if (tma > 0) {
@@ -563,16 +422,16 @@ function kresli (t) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = `${Math.max(14, cell * 0.5)}px serif`
-  for (const [x, y] of kladiva) {
+  for (const [x, y, brzy] of kladiva) {
     const bob = Math.sin(t / 220 + x) * cell * 0.1
     const ky = Math.max(cell * 0.45, y - cell * 0.45 + bob)
     const kr = Math.max(13, cell * 0.42)
     ctx.beginPath()
     ctx.arc(x, ky, kr, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(255,255,255,.92)'
+    ctx.fillStyle = brzy ? 'rgba(255,225,225,.95)' : 'rgba(255,255,255,.92)'
     ctx.fill()
-    ctx.lineWidth = 2
-    ctx.strokeStyle = '#ffb938'
+    ctx.lineWidth = brzy ? 3 : 2
+    ctx.strokeStyle = brzy ? '#e53935' : '#ffb938'
     ctx.stroke()
     ctx.fillText('🔨', x, ky + 1)
   }
@@ -686,6 +545,12 @@ function svet () {
     },
     blesk: (fx, fy) => bleskNa(ox + fx * cell, oy + fy * cell),
     jeSit, jeVoda, w, h,
+    barva: typ => PODLE_ID[typ]?.barva || '#888',
+    maMravence: i => vsichniMravenci().some(m => m.domov === i),
+    prsi: bourkaTma(performance.now()) > 0.4,
+    // když se nehraje, příroda zrychlí (po 2 minutách bez dotyku 4×)
+    zrychleni: Date.now() - posledniDotyk > 120000 ? 4 : 1,
+    list: (fx, fy) => castice.push({ x: ox + fx * cell, y: oy + fy * cell, vx: (Math.random() - 0.5) * 60, vy: 20, g: 40, zivot: 1.6, max: 1.6, vel: Math.max(4, cell * 0.14), barva: '#d98a2b' }),
     roztrhniSit: (i, fx, fy) => roztrhniSit(svet(), i, fx, fy),
     padaMraveniste: i => padajici.some(p => p.bunky.some(b => b.k.t === 'mraveniste' && idx(b.r, b.c) === i)),
     zmena,
@@ -702,32 +567,16 @@ function novyDen () {
   smazSkudce()
   napovedaPryc = false
   posledniDotyk = Date.now()
-  zprava = { t: performance.now(), text: '🌅 Nový den! Království začíná od začátku.' }
+  zprava = { t: performance.now(), text: '🌿 Příroda vrátila království do původního stavu.' }
   zmena()
-}
-
-// praskliny se samy pomalu zahojí (kladivem hned a za zlaťák)
-let dalsiHojeni = 0
-function hojeni (t) {
-  if (t < dalsiHojeni) return
-  dalsiHojeni = t + 1000
-  mrizka.forEach((k, i) => {
-    if (!k?.z) return
-    k.zDoba = (k.zDoba || 0) + 1
-    if (k.zDoba > 60) {
-      k.z = false; k.zDoba = 0
-      jiskry(ox + (i % COLS) * cell + cell / 2, oy + Math.floor(i / COLS) * cell + cell / 2, '#ffffff')
-      zmena()
-    }
-  })
 }
 
 // ---------- Aktualizace ----------
 function aktualizuj (t, dt) {
   if (Date.now() - posledniDotyk > NECINNOST) novyDen()
-  hojeni(t)
   aktualizujPady(t, dt)
   const S = svet()
+  aktualizujPrirodu(S, t, dt)
   aktualizujMravence(S, t, dt)
   aktualizujPtaka(S, t, dt)
   aktualizujKrtka(S, t, dt)
@@ -1029,7 +878,7 @@ function kresliPady () {
     for (const b of p.bunky) {
       const x = ox + b.c * cell; const y = oy + (b.r + p.dy) * cell
       ctx.drawImage(textura(b.k.t), x, y, cell, cell)
-      if (b.k.z) ctx.drawImage(praskliny, x, y, cell, cell)
+      if (b.k.z) ctx.drawImage(praskliny(1), x, y, cell, cell)
     }
   }
 }
@@ -1062,7 +911,7 @@ function postavPaletu () {
     b.setAttribute('aria-label', k.nazev)
     b.title = k.nazev
     const ic = document.createElement('canvas')
-    ic.width = ic.height = 16
+    ic.width = ic.height = 32
     ic.getContext('2d').drawImage(textura(k.id), 0, 0)
     b.append(ic)
     if (CENY[k.id]) {
@@ -1116,9 +965,8 @@ function priprav () {
   minceEl = document.getElementById('mince')
   mravenciEl = document.getElementById('mravenciPocet')
   minceEl.addEventListener('animationend', () => minceEl.classList.remove('puls'))
-  praskliny = vyrobPraskliny()
   nacti()
-  if (novyDenZprava) { zprava = { t: performance.now(), text: '🌅 Nový den! Království začíná od začátku.' }; novyDenZprava = false }
+  if (novyDenZprava) { zprava = { t: performance.now(), text: '🌿 Příroda vrátila království do původního stavu.' }; novyDenZprava = false }
   postavPaletu()
   zmena()
 
@@ -1151,7 +999,7 @@ function priprav () {
   window.addEventListener('resize', () => { if (bezi) prizpusob() })
   const ulozHned = () => {
     try {
-      localStorage.setItem(KLIC, JSON.stringify({ m: mrizka.map(k => k ? k.t + (k.z ? '!' : '') : 0), mince, mravenci: true, cas: Date.now() }))
+      localStorage.setItem(KLIC, JSON.stringify({ m: mrizka.map(kodKostky), mince, mravenci: true, priroda: ulozPrirodu(), cas: Date.now() }))
     } catch {}
   }
   window.addEventListener('pagehide', ulozHned)
@@ -1166,6 +1014,7 @@ function priprav () {
 window.__skudce = typ => spustSkudce(typ, svet(), performance.now())
 window.__svet = () => mrizka
 window.__postavy = P
+window.__novyStrom = c => novyStrom(c, 'roste')
 window.__site = () => casSiti(performance.now())
 window.__mravenci = () => vsichniMravenci()
 

@@ -11,7 +11,7 @@
 import * as P from './postavy.js'
 import { sousede, prvniKrok, pevna, volna, kryta, vsichniMravenci } from './mravenci.js'
 
-const HORLAVE = new Set(['drevo', 'listi', 'strasak'])
+const HORLAVE = new Set(['drevo', 'listi', 'strasak', 'suche'])
 const MEKKE = new Set(['hlina', 'trava', 'pisek'])
 const TYPY = ['mys', 'ohen', 'termiti', 'datel', 'slimak', 'pavouk', 'povoden', 'mraz']
 
