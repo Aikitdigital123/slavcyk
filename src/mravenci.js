@@ -20,25 +20,25 @@ export function smazMravence () {
 
 // ---------- Mapa světa pro mravence ----------
 const nehmotne = t => t === 'mraveniste'
-function pevna (S, r, c) {
+export function pevna (S, r, c) {
   if (c < 0 || c >= S.COLS || r >= S.ROWS) return true
   if (r < 0) return false
   const k = S.mrizka[r * S.COLS + c]
   return !!k && !nehmotne(k.t)
 }
-const volna = (S, r, c) => c >= 0 && c < S.COLS && r >= 0 && r < S.ROWS && !pevna(S, r, c)
-function dopad (S, r, c) {
+export const volna = (S, r, c) => c >= 0 && c < S.COLS && r >= 0 && r < S.ROWS && !pevna(S, r, c)
+export function dopad (S, r, c) {
   while (r < S.ROWS - 1 && !pevna(S, r + 1, c)) r++
   return r
 }
-function kryta (S, r, c) {
+export function kryta (S, r, c) {
   for (let rr = r - 1; rr >= 0; rr--) if (pevna(S, rr, c)) return true
   return false
 }
 const jeCukr = (S, r, c) => c >= 0 && c < S.COLS && r >= 0 && r < S.ROWS && S.mrizka[r * S.COLS + c]?.t === 'cukr'
 const vedleCukru = (S, r, c) => jeCukr(S, r, c - 1) || jeCukr(S, r, c + 1) || jeCukr(S, r + 1, c)
 
-function sousede (S, r, c) {
+export function sousede (S, r, c) {
   const out = []
   for (const d of [-1, 1]) {
     const nc = c + d
@@ -49,7 +49,7 @@ function sousede (S, r, c) {
 }
 
 // hledání cesty do šířky; vrací první krok k nejbližšímu cíli
-function prvniKrok (S, r0, c0, jeCil) {
+export function prvniKrok (S, r0, c0, jeCil, smiSem = null) {
   const klic = (r, c) => r * S.COLS + c
   const start = klic(r0, c0)
   const odkud = new Map([[start, -1]])
@@ -63,6 +63,7 @@ function prvniKrok (S, r0, c0, jeCil) {
       return [Math.floor(cur / S.COLS), cur % S.COLS]
     }
     for (const [nr, nc] of sousede(S, r, c)) {
+      if (smiSem && !smiSem(nr, nc)) continue
       const nk = klic(nr, nc)
       if (!odkud.has(nk)) { odkud.set(nk, k); fronta.push([nr, nc]) }
     }
@@ -164,6 +165,11 @@ export function aktualizujMravence (S, t, dt) {
       if (!volna(S, m.tr, m.tc)) { m.tr = m.r; m.tc = m.c } // cíl mezitím zastavěn
     }
     m.mokry = S.bourka && !kryta(S, m.r, m.c)
+    // pavučina, voda, mráz – mravenec se nehne
+    const bunka = m.r * S.COLS + m.c
+    m.uvizl = !m.doma && !!S.jeSit?.(bunka)
+    m.plave = !m.doma && !!S.jeVoda?.(bunka)
+    if (m.uvizl || m.plave || m.zmrzly) { m.faze += dt * (m.uvizl ? 22 : 0); continue }
 
     if (m.ceka > 0 && !(nebezpeci(S) && !m.doma && !kryta(S, m.r, m.c))) { m.ceka -= dt; continue }
     m.ceka = 0
@@ -294,6 +300,7 @@ export function vSuchu (S) {
   return mravenci.filter(m => kryta(S, m.r, m.c)).length
 }
 export const pocetMravencu = () => mravenci.length
+export const vsichniMravenci = () => mravenci
 
 // ---------- Kreslení ----------
 export function kresliMravence (ctx, S, t) {
@@ -301,7 +308,7 @@ export function kresliMravence (ctx, S, t) {
   for (const m of mravenci) {
     if (m.doma) continue
     const px = S.ox + m.x * S.cell
-    const py = S.oy + (m.y + 1) * S.cell
+    const py = S.oy + (m.y + 1) * S.cell - (m.plave ? S.cell * (0.35 + Math.sin(t / 250 + m.faze) * 0.06) : 0)
     ctx.save()
     ctx.translate(px, py)
     ctx.scale(m.smer || 1, 1)
@@ -338,6 +345,14 @@ export function kresliMravence (ctx, S, t) {
       ctx.strokeRect(L * 0.3, -L * 0.42, s, s)
     }
     ctx.restore()
+    // zmrzlý mravenec – kostka ledu
+    if (m.zmrzly) {
+      ctx.fillStyle = 'rgba(190,230,255,.55)'
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'
+      ctx.lineWidth = 1.5
+      ctx.fillRect(px - L * 0.5, py - L * 0.6, L, L * 0.62)
+      ctx.strokeRect(px - L * 0.5, py - L * 0.6, L, L * 0.62)
+    }
     // mokrý mravenec – kapka nad hlavou
     if (m.mokry) {
       ctx.fillStyle = '#7cc8ff'

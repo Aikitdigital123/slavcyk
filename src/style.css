@@ -284,3 +284,7 @@ body.rezim-hra .panel { display: none; }
   .vpravo { gap: 4px; }
   .hra-horni { gap: 4px; }
 }
+
+/* paleta se vždy zalomí – nic se neschová za okraj */
+.paleta { flex-wrap: wrap; justify-content: center; overflow: visible; }
+.paleta > :first-child, .paleta > :last-child { margin-left: 0; margin-right: 0; }

@@ -1,6 +1,7 @@
 // 🏰 Království kostek – stavění a opravování na jedné obrazovce
 // Bez knihoven: textury kostek se kreslí přímo v kódu (pixel art 16×16).
 
+import { aktualizujSkudce, kresliSkudce, smazSkudce, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
 import { aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
 import { aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
 
@@ -20,12 +21,14 @@ const KOSTKY = [
   { id: 'strecha', nazev: 'Střecha', barva: '#8e2b22', ton: 280 },
   { id: 'listi', nazev: 'Listí', barva: '#43a047', ton: 380 },
   { id: 'pisek', nazev: 'Písek', barva: '#e8d38c', ton: 350 },
+  { id: 'strasak', nazev: '🧑‍🌾 Strašák', barva: '#d9b45a', ton: 340 },
   { id: 'lucerna', nazev: 'Lucerna', barva: '#ffd54f', ton: 600 },
   { id: 'zlato', nazev: 'Zlato', barva: '#ffd700', ton: 880 }
 ]
 const PODLE_ID = Object.fromEntries(KOSTKY.map(k => [k.id, k]))
 const NASTROJE = [
   { id: 'kladivo', ikona: '🔨', nazev: 'Opravit' },
+  { id: 'kybl', ikona: '💧', nazev: 'Hasit' },
   { id: 'guma', ikona: '🧹', nazev: 'Zbourat' }
 ]
 
@@ -131,6 +134,15 @@ function vyrobTexturu (id) {
       g.fillStyle = '#3b2f2f'; g.fillRect(7, 3, 2, 11); g.fillRect(3, 8, 10, 1)
       g.fillStyle = '#5a4a3a'; g.fillRect(2, 0, 12, 2)
       g.fillStyle = '#fff8d6'; g.fillRect(4, 4, 2, 2)
+      break
+    case 'strasak':
+      g.fillStyle = '#7a5230'; g.fillRect(7, 5, 2, 11)
+      g.fillStyle = '#d9b45a'; g.fillRect(1, 7, 14, 2)
+      bod(0, 7, '#e8cc7a'); bod(0, 9, '#e8cc7a'); bod(15, 6, '#e8cc7a'); bod(15, 9, '#e8cc7a')
+      g.fillStyle = '#3e7cc4'; g.fillRect(5, 8, 6, 5)
+      g.fillStyle = '#e9d7a8'; g.fillRect(5, 2, 6, 5)
+      bod(6, 4, '#222'); bod(9, 4, '#222'); g.fillStyle = '#b5463a'; g.fillRect(7, 5, 2, 1)
+      g.fillStyle = '#5a3a1e'; g.fillRect(3, 1, 10, 1); g.fillRect(5, 0, 6, 1)
       break
     case 'mraveniste':
       // kopeček hlíny s dírou, pozadí průhledné
@@ -344,6 +356,9 @@ function zvuk (co, typKostky) {
     case 'klik': ton(520, 0.04, 'sine', 0.06); break
     case 'hrom': sum(1.4, 0.5, 260); break
     case 'krtek': sum(0.8, 0.25, 160); break
+    case 'pisk': ton(2200, 0.08, 'sine', 0.06); ton(2500, 0.08, 'sine', 0.06, 0.1); break
+    case 'syk': sum(0.5, 0.18, 3000); break
+    case 'led': ton(1800, 0.25, 'sine', 0.06, 0, 2400); ton(2600, 0.3, 'sine', 0.05, 0.12); break
     case 'bonk': ton(220, 0.16, 'square', 0.08, 0, 110); break
     case 'krik': ton(1500, 0.35, 'sawtooth', 0.05, 0, 900); ton(1400, 0.3, 'sawtooth', 0.04, 0.25, 800); break
     case 'smutek': ton(440, 0.18, 'triangle', 0.1); ton(330, 0.3, 'triangle', 0.1, 0.18); break
@@ -561,6 +576,9 @@ function kresli (t) {
     ctx.restore()
   }
 
+  // škůdci (pavučiny, voda, oheň, zvířátka)
+  kresliSkudce(ctx, svet(), t)
+
   // déšť
   if (tma > 0.05) {
     ctx.strokeStyle = `rgba(200,220,255,${0.55 * tma})`
@@ -644,6 +662,7 @@ function kresli (t) {
   let hlaska = null
   if (zprava && t - zprava.t < 3500) hlaska = zprava.text
   else if (ptakVaruje()) hlaska = '🦅 Pozor, pták! Schovej mravence!'
+  else if (skudceVarovani()) hlaska = skudceVarovani()
   else if (krtekVaruje()) hlaska = '🕳️ Pozor, krtek! Dej mraveniště na kámen!'
   else if (bourka && pocetMravencu() > 0) hlaska = '🐜 Mravenci hledají střechu!'
   else if (napovedaPryc && !mrizka.some(k => k?.t === 'mraveniste')) hlaska = 'Novinka: polož mraveniště 🐜 a cukr 🍬'
@@ -711,6 +730,11 @@ function svet () {
     poof: (fx, fy) => prach(ox + fx * cell, oy + fy * cell, '#ddd', 6),
     zprava: text => { zprava = { t: performance.now(), text } },
     prachG: (fx, fy, barva, n) => prach(ox + fx * cell, oy + fy * cell, barva, n),
+    kour: (fx, fy, n = 1) => {
+      for (let k = 0; k < n; k++) castice.push({ x: ox + fx * cell + (Math.random() - 0.5) * cell * 0.5, y: oy + fy * cell, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 30, g: -10, zivot: 1.2, max: 1.2, vel: Math.max(4, cell * 0.16), barva: 'rgba(110,110,110,.55)' })
+    },
+    blesk: (fx, fy) => bleskNa(ox + fx * cell, oy + fy * cell),
+    jeSit, jeVoda, w, h,
     zmena,
     zvuk
   }
@@ -722,6 +746,7 @@ function aktualizuj (t, dt) {
   aktualizujMravence(S, t, dt)
   aktualizujPtaka(S, t, dt)
   aktualizujKrtka(S, t, dt)
+  aktualizujSkudce(S, t, dt)
   const nm = pocetMravencu()
   if (nm !== zobrazeniMravenci) {
     zobrazeniMravenci = nm
@@ -806,6 +831,18 @@ function aktualizuj (t, dt) {
   }
 }
 
+function bleskNa (cx, cy) {
+  const body = [[cx + (Math.random() - 0.5) * 80, 0]]
+  const kroky = 7
+  for (let n = 1; n <= kroky; n++) {
+    const p = n / kroky
+    body.push([cx + (body[0][0] - cx) * (1 - p) + (n < kroky ? (Math.random() - 0.5) * 40 : 0), cy * p])
+  }
+  blesk = { t: performance.now(), body }
+  jiskry(cx, cy, '#fff6a0')
+  zvuk('hrom')
+}
+
 function spustBourku (t) {
   if (bourka) return
   // bouřka zasáhne vždy nejvyšší kostky ve sloupcích
@@ -850,6 +887,16 @@ function akce (e) {
   const k = mrizka[i]
   const cx = ox + c * cell + cell / 2; const cy = oy + r * cell + cell / 2
 
+  if (vybrano === 'kybl') {
+    if (uhas(svet(), i)) { zvuk('syk'); textCastice(cx, cy - cell * 0.4, '💧') } else { prach(cx, cy, '#8bc4ff', 8); zvuk('klik') }
+    return
+  }
+  if (vybrano === 'kladivo' && zabijTermity(svet(), i)) { zvuk('opravit'); return }
+  if (vybrano === 'guma' && !k && odstranSit(i)) {
+    prach(cx, cy, '#ffffff', 10)
+    zvuk('bourat')
+    return
+  }
   if (vybrano === 'guma') {
     if (k) {
       mrizka[i] = null
@@ -987,6 +1034,7 @@ function priprav () {
       vychoziSvet()
       smazMravence()
       smazKrtka()
+      smazSkudce()
       napovedaPryc = false
       zmena()
     }
@@ -1001,6 +1049,10 @@ function priprav () {
   document.addEventListener('visibilitychange', () => { if (document.hidden) ulozHned() })
   pripraveno = true
 }
+
+// pro zkoušení: window.__skudce('mys' | 'ohen' | 'termiti' | 'datel' | 'slimak' | 'pavouk' | 'povoden' | 'mraz')
+window.__skudce = typ => spustSkudce(typ, svet(), performance.now())
+window.__svet = () => mrizka
 
 export function spustHru () {
   if (!pripraveno) priprav()
