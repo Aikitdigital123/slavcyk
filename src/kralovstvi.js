@@ -8,8 +8,8 @@ const ROWS = 12
 const KLIC = 'slavcyk-kralovstvi-v1'
 
 const KOSTKY = [
-  { id: 'mraveniste', nazev: 'Mraveniště', barva: '#9a6a3a', ton: 220 },
-  { id: 'cukr', nazev: 'Cukr', barva: '#ffffff', ton: 990 },
+  { id: 'mraveniste', nazev: '🐜 Mraveniště', barva: '#9a6a3a', ton: 220 },
+  { id: 'cukr', nazev: '🍬 Cukr', barva: '#ffffff', ton: 990 },
   { id: 'trava', nazev: 'Tráva', barva: '#5cb85c', ton: 330 },
   { id: 'hlina', nazev: 'Hlína', barva: '#8b5a2b', ton: 260 },
   { id: 'kamen', nazev: 'Kámen', barva: '#8a8a8a', ton: 200 },
@@ -607,6 +607,23 @@ function kresli (t) {
     ctx.fillText(hlaska, w / 2, y)
   }
 
+  // název právě vybrané kostky nad paletou
+  const odVyberu = t - vybranoCas
+  if (odVyberu < 1600) {
+    const info = PODLE_ID[vybrano]?.nazev || NASTROJE.find(n => n.id === vybrano)?.ikona + ' ' + NASTROJE.find(n => n.id === vybrano)?.nazev
+    ctx.globalAlpha = Math.min(1, (1600 - odVyberu) / 300)
+    ctx.font = `bold ${Math.max(22, Math.min(34, w / 20))}px -apple-system, system-ui, sans-serif`
+    const sirkaTextu = ctx.measureText(info).width
+    const by = oy + ROWS * cell - cell * 0.9
+    ctx.fillStyle = 'rgba(15,30,60,.75)'
+    ctx.beginPath()
+    ctx.roundRect(w / 2 - sirkaTextu / 2 - 18, by - 26, sirkaTextu + 36, 52, 26)
+    ctx.fill()
+    ctx.fillStyle = '#fff'
+    ctx.fillText(info, w / 2, by + 1)
+    ctx.globalAlpha = 1
+  }
+
   // nápověda na začátku
   if (!napovedaPryc) {
     ctx.font = `bold ${Math.max(18, Math.min(30, w / 22))}px -apple-system, system-ui, sans-serif`
@@ -783,8 +800,10 @@ function zmena () {
   uloz()
 }
 
+let vybranoCas = -1e9
 function vyber (id) {
   vybrano = id
+  vybranoCas = performance.now()
   for (const s of paletaEl.querySelectorAll('.slot')) s.classList.toggle('vybrano', s.dataset.id === id)
   zvuk('klik')
 }
