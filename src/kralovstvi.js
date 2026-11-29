@@ -1,6 +1,7 @@
 // 🏰 Království kostek – stavění a opravování na jedné obrazovce
 // Bez knihoven: textury kostek se kreslí přímo v kódu (pixel art 16×16).
 
+import * as P from './postavy.js'
 import { aktualizujSkudce, kresliSkudce, smazSkudce, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
 import { aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
 import { aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
@@ -1053,6 +1054,7 @@ function priprav () {
 // pro zkoušení: window.__skudce('mys' | 'ohen' | 'termiti' | 'datel' | 'slimak' | 'pavouk' | 'povoden' | 'mraz')
 window.__skudce = typ => spustSkudce(typ, svet(), performance.now())
 window.__svet = () => mrizka
+window.__postavy = P
 
 export function spustHru () {
   if (!pripraveno) priprav()

@@ -1,0 +1,342 @@
+// 🎨 Postavičky – kreslené kódem (stínování, lesk, oči s odleskem, mrkání, chůze).
+// Souřadnice: počátek u nohou (y = 0 je zem), postavička kouká doprava (+x).
+
+const TAU = Math.PI * 2
+
+function stin (ctx, sirka, a = 0.22) {
+  ctx.fillStyle = `rgba(0,0,0,${a})`
+  ctx.beginPath(); ctx.ellipse(0, 0, sirka, sirka * 0.16, 0, 0, TAU); ctx.fill()
+}
+function radial (ctx, x, y, r, svetla, tmava) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r * 1.1)
+  g.addColorStop(0, svetla); g.addColorStop(1, tmava)
+  return g
+}
+function oko (ctx, x, y, r, t, faze = 0, duhovka = '#111') {
+  const mrk = ((t + faze * 997) % 3400) < 130
+  if (mrk) {
+    ctx.strokeStyle = '#111'; ctx.lineWidth = Math.max(1, r * 0.5)
+    ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke()
+    return
+  }
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill()
+  ctx.fillStyle = duhovka; ctx.beginPath(); ctx.arc(x + r * 0.25, y + r * 0.05, r * 0.62, 0, TAU); ctx.fill()
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + r * 0.05, y - r * 0.3, r * 0.25, 0, TAU); ctx.fill()
+}
+function obrys (ctx, w = 1) { ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = w; ctx.stroke() }
+
+// ---------- 🐜 MRAVENEC ----------
+export function mravenec (ctx, L, { faze = 0, nese = false, t = 0, id = 0, cerveny = false } = {}) {
+  stin(ctx, L * 0.42)
+  const tmava = cerveny ? '#5a1a0c' : '#1c110a'
+  const svetla = cerveny ? '#c2502a' : '#7a5232'
+  const lw = Math.max(1, L * 0.045)
+  // nohy (vzdálené tmavší, pak tělo, pak blízké)
+  const noha = (n, blizka) => {
+    const kx = (n - 1) * L * 0.07
+    const krok = Math.sin(faze + n * Math.PI + (blizka ? Math.PI : 0))
+    const zved = Math.max(0, Math.cos(faze + n * Math.PI + (blizka ? Math.PI : 0))) * L * 0.05
+    const sx = kx; const sy = -L * 0.19
+    const kolX = sx + (n - 1) * L * 0.17 + krok * L * 0.03; const kolY = -L * 0.25
+    const nx = sx + (n - 1) * L * 0.26 + krok * L * 0.08; const ny = -zved
+    ctx.strokeStyle = blizka ? tmava : '#3a2a1e'
+    ctx.lineWidth = lw * 0.85
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(kolX, kolY); ctx.lineTo(nx, ny); ctx.stroke()
+  }
+  for (let n = 0; n < 3; n++) noha(n, false)
+  // zadeček s proužky
+  ctx.fillStyle = radial(ctx, -L * 0.3, -L * 0.24, L * 0.2, svetla, tmava)
+  ctx.beginPath(); ctx.ellipse(-L * 0.3, -L * 0.24, L * 0.22, L * 0.16, -0.15, 0, TAU); ctx.fill(); obrys(ctx)
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = lw * 0.7
+  for (const dx of [-0.36, -0.27]) { ctx.beginPath(); ctx.ellipse(L * dx, -L * 0.24, L * 0.03, L * 0.14, -0.15, -1.2, 1.2); ctx.stroke() }
+  // stopka
+  ctx.fillStyle = tmava; ctx.beginPath(); ctx.arc(-L * 0.1, -L * 0.21, L * 0.04, 0, TAU); ctx.fill()
+  // hruď
+  ctx.fillStyle = radial(ctx, 0, -L * 0.22, L * 0.12, svetla, tmava)
+  ctx.beginPath(); ctx.ellipse(0, -L * 0.22, L * 0.12, L * 0.075, 0.1, 0, TAU); ctx.fill(); obrys(ctx)
+  for (let n = 0; n < 3; n++) noha(n, true)
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'
+  // hlava
+  ctx.fillStyle = radial(ctx, L * 0.22, -L * 0.27, L * 0.11, svetla, tmava)
+  ctx.beginPath(); ctx.ellipse(L * 0.22, -L * 0.27, L * 0.11, L * 0.1, 0, 0, TAU); ctx.fill(); obrys(ctx)
+  oko(ctx, L * 0.27, -L * 0.3, L * 0.035, t, id)
+  // kusadla
+  ctx.strokeStyle = tmava; ctx.lineWidth = lw
+  ctx.beginPath(); ctx.moveTo(L * 0.3, -L * 0.22); ctx.quadraticCurveTo(L * 0.38, -L * 0.2, L * 0.36, -L * 0.16); ctx.stroke()
+  // tykadla s loktem
+  const kyv = Math.sin(t / 160 + id) * L * 0.03
+  ctx.lineWidth = lw * 0.8
+  ctx.beginPath()
+  ctx.moveTo(L * 0.24, -L * 0.36); ctx.lineTo(L * 0.28, -L * 0.52); ctx.lineTo(L * 0.42, -L * 0.5 + kyv)
+  ctx.moveTo(L * 0.2, -L * 0.36); ctx.lineTo(L * 0.2, -L * 0.5); ctx.lineTo(L * 0.33, -L * 0.55 - kyv)
+  ctx.stroke()
+  // lesk
+  ctx.fillStyle = 'rgba(255,255,255,.45)'
+  ctx.beginPath(); ctx.ellipse(-L * 0.34, -L * 0.32, L * 0.06, L * 0.03, -0.4, 0, TAU); ctx.fill()
+  // kostička cukru v kusadlech
+  if (nese) {
+    const s = L * 0.2
+    ctx.save(); ctx.translate(L * 0.42, -L * 0.3); ctx.rotate(0.15)
+    ctx.fillStyle = '#fff'; ctx.fillRect(-s / 2, -s / 2, s, s)
+    ctx.fillStyle = '#dbe9f7'; ctx.fillRect(-s / 2, s * 0.2, s, s * 0.3)
+    ctx.strokeStyle = 'rgba(80,110,140,.6)'; ctx.lineWidth = 1; ctx.strokeRect(-s / 2, -s / 2, s, s)
+    ctx.restore()
+  }
+}
+
+// ---------- 🦅 DRAVEC (kreslí se od středu těla) ----------
+export function dravec (ctx, L, { mav = 0, utok = false, nese = false, t = 0 } = {}) {
+  const kridlo = (blizke) => {
+    ctx.save()
+    ctx.translate(-L * 0.02, -L * 0.04)
+    const zakl = -Math.PI / 2 - 0.25 + mav * 0.9 * (utok ? 0.2 : 1)
+    for (let n = 0; n < 6; n++) {
+      const u = zakl - n * 0.18
+      const delka = L * (0.62 - n * 0.05)
+      ctx.save(); ctx.rotate(u + Math.PI / 2)
+      const g = ctx.createLinearGradient(0, 0, 0, -delka)
+      g.addColorStop(0, blizke ? '#8a5a30' : '#5e3b1f')
+      g.addColorStop(1, blizke ? '#4a2c14' : '#33200f')
+      ctx.fillStyle = g
+      ctx.beginPath(); ctx.ellipse(-L * 0.02 * n, -delka / 2, L * 0.07, delka / 2, 0, 0, TAU); ctx.fill()
+      ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.stroke()
+      ctx.restore()
+    }
+    // krovky
+    ctx.fillStyle = blizke ? '#9b6a3c' : '#6b4524'
+    ctx.beginPath(); ctx.ellipse(0, 0, L * 0.2, L * 0.1, zakl + Math.PI / 2 + 0.2, 0, TAU); ctx.fill()
+    ctx.restore()
+  }
+  kridlo(false)
+  // ocas – vějíř
+  for (let n = -1; n <= 1; n++) {
+    ctx.save(); ctx.translate(-L * 0.26, L * 0.02); ctx.rotate(Math.PI + n * 0.25)
+    ctx.fillStyle = n ? '#6b4524' : '#7d5230'
+    ctx.beginPath(); ctx.ellipse(L * 0.14, 0, L * 0.16, L * 0.05, 0, 0, TAU); ctx.fill(); obrys(ctx)
+    ctx.restore()
+  }
+  // pařáty
+  if (utok || nese) {
+    ctx.strokeStyle = '#e0a21c'; ctx.lineWidth = Math.max(2, L * 0.03)
+    for (const dx of [0, L * 0.07]) {
+      ctx.beginPath(); ctx.moveTo(dx, L * 0.08); ctx.lineTo(dx + L * 0.08, L * 0.24); ctx.stroke()
+      ctx.strokeStyle = '#222'; ctx.lineWidth = Math.max(1, L * 0.015)
+      ctx.beginPath(); ctx.moveTo(dx + L * 0.08, L * 0.24); ctx.lineTo(dx + L * 0.13, L * 0.27); ctx.moveTo(dx + L * 0.08, L * 0.24); ctx.lineTo(dx + L * 0.06, L * 0.29); ctx.stroke()
+      ctx.strokeStyle = '#e0a21c'; ctx.lineWidth = Math.max(2, L * 0.03)
+    }
+  }
+  // tělo + bříško
+  ctx.fillStyle = radial(ctx, 0, 0, L * 0.25, '#9b6a3c', '#4d2f16')
+  ctx.beginPath(); ctx.ellipse(0, 0, L * 0.28, L * 0.13, 0.05, 0, TAU); ctx.fill(); obrys(ctx)
+  ctx.fillStyle = '#e9dcc0'
+  ctx.beginPath(); ctx.ellipse(L * 0.04, L * 0.05, L * 0.17, L * 0.07, 0.05, 0, TAU); ctx.fill()
+  ctx.strokeStyle = 'rgba(120,80,40,.6)'; ctx.lineWidth = 1
+  for (let n = 0; n < 4; n++) { ctx.beginPath(); ctx.arc(-L * 0.06 + n * L * 0.06, L * 0.04, L * 0.02, 0.2, Math.PI - 0.2); ctx.stroke() }
+  // hlava
+  ctx.fillStyle = radial(ctx, L * 0.3, -L * 0.06, L * 0.12, '#f5ecd8', '#cdb994')
+  ctx.beginPath(); ctx.arc(L * 0.3, -L * 0.06, L * 0.12, 0, TAU); ctx.fill(); obrys(ctx)
+  // zobák
+  ctx.fillStyle = '#f2b51d'
+  ctx.beginPath()
+  ctx.moveTo(L * 0.39, -L * 0.1); ctx.quadraticCurveTo(L * 0.52, -L * 0.1, L * 0.5, -L * 0.01)
+  ctx.lineTo(L * 0.46, -L * 0.04); ctx.lineTo(L * 0.39, -L * 0.03); ctx.closePath(); ctx.fill(); obrys(ctx)
+  // oko a zamračené obočí
+  oko(ctx, L * 0.33, -L * 0.09, L * 0.03, t, 3, '#8a5a00')
+  ctx.strokeStyle = '#3a2410'; ctx.lineWidth = Math.max(1.5, L * 0.02)
+  ctx.beginPath(); ctx.moveTo(L * 0.28, -L * 0.15); ctx.lineTo(L * 0.38, -L * 0.12); ctx.stroke()
+  kridlo(true)
+  if (nese) {
+    ctx.save(); ctx.translate(L * 0.06, L * 0.32); ctx.scale(0.8, 0.8)
+    mravenec(ctx, L * 0.35, { t, faze: t / 60 })
+    ctx.restore()
+  }
+}
+
+// ---------- 🕳️ KRTEK (od středu těla) ----------
+export function krtek (ctx, c, { t = 0, hrabe = true } = {}) {
+  const kyv = Math.sin(t / 90) * c * 0.03
+  // ocásek
+  ctx.strokeStyle = '#e79aaa'; ctx.lineWidth = Math.max(1.5, c * 0.04)
+  ctx.beginPath(); ctx.moveTo(-c * 0.42, kyv); ctx.quadraticCurveTo(-c * 0.55, -c * 0.05, -c * 0.58, c * 0.05); ctx.stroke()
+  // tělo – sametová srst
+  ctx.fillStyle = radial(ctx, -c * 0.05, kyv, c * 0.42, '#5d5d6b', '#22222a')
+  ctx.beginPath(); ctx.ellipse(-c * 0.05, kyv, c * 0.44, c * 0.31, 0, 0, TAU); ctx.fill(); obrys(ctx)
+  ctx.fillStyle = 'rgba(255,255,255,.16)'
+  ctx.beginPath(); ctx.ellipse(-c * 0.12, -c * 0.15 + kyv, c * 0.24, c * 0.07, -0.15, 0, TAU); ctx.fill()
+  // velké hrabací tlapky s drápky
+  const hrab = hrabe ? Math.sin(t / 70) * c * 0.07 : 0
+  for (const [x, y, s] of [[c * 0.24, c * 0.18 + hrab, 1], [c * 0.1, c * 0.24 - hrab, 0.9]]) {
+    ctx.fillStyle = '#f4a6b4'
+    ctx.beginPath(); ctx.ellipse(x, y, c * 0.13 * s, c * 0.08 * s, 0.5, 0, TAU); ctx.fill(); obrys(ctx)
+    ctx.strokeStyle = '#f7f1e8'; ctx.lineWidth = Math.max(1, c * 0.02)
+    for (let n = 0; n < 4; n++) { ctx.beginPath(); ctx.moveTo(x + c * 0.08 * s, y - c * 0.05 + n * c * 0.035); ctx.lineTo(x + c * 0.15 * s, y - c * 0.03 + n * c * 0.04); ctx.stroke() }
+  }
+  // hvězdicový čumáček
+  const nx = c * 0.42; const ny = -c * 0.02 + kyv
+  ctx.fillStyle = '#f08aa0'
+  for (let n = 0; n < 8; n++) { const u = n * TAU / 8 + t / 400; ctx.beginPath(); ctx.arc(nx + Math.cos(u) * c * 0.06, ny + Math.sin(u) * c * 0.06, c * 0.03, 0, TAU); ctx.fill() }
+  ctx.fillStyle = '#f7b5c2'; ctx.beginPath(); ctx.arc(nx, ny, c * 0.05, 0, TAU); ctx.fill()
+  // drobné očko
+  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(c * 0.22, -c * 0.1 + kyv, c * 0.025, 0, TAU); ctx.fill()
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(c * 0.215, -c * 0.11 + kyv, c * 0.009, 0, TAU); ctx.fill()
+}
+
+// ---------- 🐭 MYŠ ----------
+export function mys (ctx, L, { faze = 0, nese = false, t = 0 } = {}) {
+  stin(ctx, L * 0.36)
+  // ocásek
+  ctx.strokeStyle = '#e3a1ad'; ctx.lineWidth = Math.max(1.5, L * 0.035); ctx.lineCap = 'round'
+  ctx.beginPath(); ctx.moveTo(-L * 0.32, -L * 0.12)
+  ctx.bezierCurveTo(-L * 0.55, -L * 0.05 + Math.sin(faze) * L * 0.06, -L * 0.62, -L * 0.3, -L * 0.75, -L * 0.22 + Math.sin(faze * 0.7) * L * 0.05)
+  ctx.stroke(); ctx.lineCap = 'butt'
+  // nožičky
+  ctx.fillStyle = '#f1b6c2'
+  for (const [x, f] of [[L * 0.14, 0], [-L * 0.2, Math.PI]]) {
+    const k = Math.sin(faze + f) * L * 0.05
+    ctx.beginPath(); ctx.ellipse(x + k, -L * 0.015, L * 0.05, L * 0.025, 0, 0, TAU); ctx.fill()
+  }
+  // tělo
+  ctx.fillStyle = radial(ctx, -L * 0.04, -L * 0.17, L * 0.3, '#c9ced6', '#7a808a')
+  ctx.beginPath(); ctx.ellipse(-L * 0.04, -L * 0.16, L * 0.32, L * 0.16, -0.05, 0, TAU); ctx.fill(); obrys(ctx)
+  ctx.fillStyle = 'rgba(255,255,255,.5)'
+  ctx.beginPath(); ctx.ellipse(-L * 0.02, -L * 0.07, L * 0.2, L * 0.05, 0, 0, TAU); ctx.fill()
+  // hlava
+  ctx.fillStyle = radial(ctx, L * 0.28, -L * 0.18, L * 0.14, '#cfd4dc', '#828893')
+  ctx.beginPath(); ctx.ellipse(L * 0.28, -L * 0.18, L * 0.15, L * 0.11, 0.35, 0, TAU); ctx.fill(); obrys(ctx)
+  // ouško
+  ctx.fillStyle = '#9aa0a8'; ctx.beginPath(); ctx.arc(L * 0.2, -L * 0.33, L * 0.09, 0, TAU); ctx.fill(); obrys(ctx)
+  ctx.fillStyle = '#f2b2c0'; ctx.beginPath(); ctx.arc(L * 0.205, -L * 0.33, L * 0.055, 0, TAU); ctx.fill()
+  oko(ctx, L * 0.31, -L * 0.22, L * 0.035, t, 7)
+  // čumáček a vousky
+  ctx.fillStyle = '#e8899b'; ctx.beginPath(); ctx.arc(L * 0.43, -L * 0.14, L * 0.03, 0, TAU); ctx.fill()
+  ctx.strokeStyle = 'rgba(60,60,60,.6)'; ctx.lineWidth = 1
+  ctx.beginPath()
+  for (const dy of [-0.03, 0, 0.03]) { ctx.moveTo(L * 0.4, -L * 0.14); ctx.lineTo(L * 0.55, -L * 0.14 + L * dy * 2) }
+  ctx.stroke()
+  if (nese) {
+    const s = L * 0.17
+    ctx.fillStyle = '#fff'; ctx.fillRect(L * 0.42, -L * 0.13, s, s)
+    ctx.strokeStyle = 'rgba(80,110,140,.6)'; ctx.strokeRect(L * 0.42, -L * 0.13, s, s)
+  }
+}
+
+// ---------- 🐌 SLIMÁK ----------
+export function slimak (ctx, L, { faze = 0, t = 0 } = {}) {
+  stin(ctx, L * 0.42, 0.18)
+  // slizová stopa
+  ctx.fillStyle = 'rgba(220,240,255,.45)'
+  ctx.fillRect(-L * 0.9, -L * 0.015, L * 0.5, L * 0.025)
+  // tělo (natahuje se při lezení)
+  const nat = 1 + Math.sin(faze * 0.5) * 0.05
+  const g = ctx.createLinearGradient(0, -L * 0.2, 0, 0)
+  g.addColorStop(0, '#d8caa0'); g.addColorStop(1, '#a9986a')
+  ctx.fillStyle = g
+  ctx.beginPath()
+  ctx.moveTo(-L * 0.42 * nat, 0); ctx.lineTo(L * 0.3 * nat, 0)
+  ctx.quadraticCurveTo(L * 0.46 * nat, -L * 0.02, L * 0.38 * nat, -L * 0.19)
+  ctx.quadraticCurveTo(L * 0.2, -L * 0.2, -L * 0.42 * nat, -L * 0.06)
+  ctx.closePath(); ctx.fill(); obrys(ctx)
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(1, L * 0.02)
+  ctx.beginPath(); ctx.moveTo(-L * 0.3, -L * 0.07); ctx.quadraticCurveTo(L * 0.1, -L * 0.12, L * 0.32, -L * 0.16); ctx.stroke()
+  // tykadla s očima
+  const k = Math.sin(t / 300) * L * 0.03
+  ctx.strokeStyle = '#b9a878'; ctx.lineWidth = Math.max(1.5, L * 0.035); ctx.lineCap = 'round'
+  ctx.beginPath(); ctx.moveTo(L * 0.34 * nat, -L * 0.16); ctx.lineTo(L * 0.45 * nat + k, -L * 0.45)
+  ctx.moveTo(L * 0.28 * nat, -L * 0.16); ctx.lineTo(L * 0.32 * nat - k, -L * 0.42); ctx.stroke(); ctx.lineCap = 'butt'
+  oko(ctx, L * 0.45 * nat + k, -L * 0.46, L * 0.04, t, 11)
+  oko(ctx, L * 0.32 * nat - k, -L * 0.43, L * 0.035, t, 11)
+  // ulita
+  const sx = -L * 0.06; const sy = -L * 0.3; const R = L * 0.26
+  ctx.fillStyle = radial(ctx, sx, sy, R, '#e0a35c', '#7a4418')
+  ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill(); obrys(ctx, 1.5)
+  ctx.strokeStyle = '#5e3412'; ctx.lineWidth = Math.max(1.5, L * 0.03)
+  ctx.beginPath()
+  for (let u = 0; u < TAU * 2.2; u += 0.15) {
+    const rr = R * 0.9 * (1 - u / (TAU * 2.4))
+    const px = sx + Math.cos(u) * rr; const py = sy + Math.sin(u) * rr
+    u ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
+  }
+  ctx.stroke()
+  ctx.fillStyle = 'rgba(255,255,255,.35)'
+  ctx.beginPath(); ctx.ellipse(sx - R * 0.35, sy - R * 0.45, R * 0.25, R * 0.12, -0.6, 0, TAU); ctx.fill()
+}
+
+// ---------- 🐦 DATEL (od středu těla, sedí bokem na kmeni) ----------
+export function datel (ctx, L, { klove = 0, mav = null, t = 0 } = {}) {
+  // ocas jako opěrka
+  ctx.fillStyle = '#1a1a1a'
+  ctx.beginPath(); ctx.moveTo(-L * 0.02, L * 0.2); ctx.lineTo(-L * 0.1, L * 0.5); ctx.lineTo(L * 0.06, L * 0.48); ctx.closePath(); ctx.fill()
+  // křídlo při letu
+  if (mav !== null) {
+    ctx.save(); ctx.translate(-L * 0.04, -L * 0.1); ctx.rotate(-0.6 - Math.sin(mav) * 0.7)
+    ctx.fillStyle = '#1f1f1f'; ctx.beginPath(); ctx.ellipse(-L * 0.2, 0, L * 0.26, L * 0.09, 0, 0, TAU); ctx.fill()
+    ctx.fillStyle = '#fff'
+    for (let n = 0; n < 3; n++) ctx.fillRect(-L * (0.36 - n * 0.1), -L * 0.02, L * 0.05, L * 0.04)
+    ctx.restore()
+  }
+  // tělo
+  ctx.fillStyle = radial(ctx, 0, 0, L * 0.3, '#3a3a3a', '#0d0d0d')
+  ctx.beginPath(); ctx.ellipse(0, 0, L * 0.16, L * 0.3, 0.15, 0, TAU); ctx.fill(); obrys(ctx)
+  ctx.fillStyle = '#f4f4f0'
+  ctx.beginPath(); ctx.ellipse(L * 0.07, L * 0.04, L * 0.08, L * 0.21, 0.15, 0, TAU); ctx.fill()
+  // bílé skvrny na křídle
+  if (mav === null) { ctx.fillStyle = '#fff'; for (let n = 0; n < 3; n++) ctx.fillRect(-L * 0.1, -L * 0.1 + n * L * 0.09, L * 0.06, L * 0.04) }
+  // pařátky na kmeni
+  ctx.strokeStyle = '#555'; ctx.lineWidth = Math.max(1.5, L * 0.025)
+  ctx.beginPath(); ctx.moveTo(L * 0.08, L * 0.22); ctx.lineTo(L * 0.17, L * 0.25); ctx.moveTo(L * 0.06, L * 0.12); ctx.lineTo(L * 0.16, L * 0.14); ctx.stroke()
+  // hlava (kývá při klování)
+  const hx = L * 0.1 + klove * L * 0.09
+  ctx.fillStyle = radial(ctx, hx, -L * 0.32, L * 0.13, '#3a3a3a', '#0d0d0d')
+  ctx.beginPath(); ctx.arc(hx, -L * 0.32, L * 0.13, 0, TAU); ctx.fill(); obrys(ctx)
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(hx + L * 0.02, -L * 0.27, L * 0.09, L * 0.04, 0, 0, TAU); ctx.fill()
+  ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.ellipse(hx - L * 0.03, -L * 0.43, L * 0.1, L * 0.06, -0.3, 0, TAU); ctx.fill()
+  oko(ctx, hx + L * 0.05, -L * 0.34, L * 0.035, t, 5)
+  ctx.fillStyle = '#6b6b6b'
+  ctx.beginPath(); ctx.moveTo(hx + L * 0.11, -L * 0.37); ctx.lineTo(hx + L * 0.34, -L * 0.32); ctx.lineTo(hx + L * 0.11, -L * 0.28); ctx.closePath(); ctx.fill(); obrys(ctx)
+}
+
+// ---------- 🕷️ PAVOUK (od středu těla) ----------
+export function pavouk (ctx, L, { faze = 0, t = 0 } = {}) {
+  ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = Math.max(1.5, L * 0.045); ctx.lineCap = 'round'
+  for (const s of [-1, 1]) {
+    for (let n = 0; n < 4; n++) {
+      const u = -0.55 + n * 0.37 + Math.sin(faze + n * 1.3) * 0.08
+      const kx = s * L * 0.42; const ky = (u - 0.25) * L * 0.6
+      ctx.beginPath(); ctx.moveTo(s * L * 0.1, -L * 0.05 + n * L * 0.04)
+      ctx.lineTo(kx, ky); ctx.lineTo(s * L * 0.62, ky + L * 0.38); ctx.stroke()
+    }
+  }
+  ctx.lineCap = 'butt'
+  // zadeček s chlupy a vzorem
+  ctx.fillStyle = radial(ctx, 0, -L * 0.25, L * 0.3, '#4a3b30', '#120d0a')
+  ctx.beginPath(); ctx.ellipse(0, -L * 0.25, L * 0.27, L * 0.3, 0, 0, TAU); ctx.fill()
+  ctx.strokeStyle = 'rgba(90,70,55,.8)'; ctx.lineWidth = 1
+  for (let n = 0; n < 14; n++) {
+    const u = n * TAU / 14
+    ctx.beginPath(); ctx.moveTo(Math.cos(u) * L * 0.26, -L * 0.25 + Math.sin(u) * L * 0.29); ctx.lineTo(Math.cos(u) * L * 0.32, -L * 0.25 + Math.sin(u) * L * 0.35); ctx.stroke()
+  }
+  ctx.fillStyle = '#f2c14e'
+  for (const [x, y] of [[0, -0.36], [-0.1, -0.24], [0.1, -0.24], [0, -0.13]]) { ctx.beginPath(); ctx.arc(x * L, y * L, L * 0.04, 0, TAU); ctx.fill() }
+  // hlavohruď s očima
+  ctx.fillStyle = radial(ctx, 0, L * 0.1, L * 0.16, '#4a3b30', '#120d0a')
+  ctx.beginPath(); ctx.arc(0, L * 0.1, L * 0.16, 0, TAU); ctx.fill()
+  oko(ctx, -L * 0.06, L * 0.14, L * 0.045, t, 2)
+  oko(ctx, L * 0.06, L * 0.14, L * 0.045, t, 2)
+  ctx.fillStyle = '#fff'
+  ctx.beginPath(); ctx.arc(-L * 0.11, L * 0.07, L * 0.02, 0, TAU); ctx.arc(L * 0.11, L * 0.07, L * 0.02, 0, TAU); ctx.fill()
+}
+
+// ---------- 🐛 TERMIT ----------
+export function termit (ctx, L, u) {
+  ctx.save(); ctx.rotate(u)
+  ctx.strokeStyle = '#a07a40'; ctx.lineWidth = 1
+  ctx.beginPath()
+  for (let n = -1; n <= 1; n++) { ctx.moveTo(n * L * 0.12, 0); ctx.lineTo(n * L * 0.16, L * 0.16); ctx.moveTo(n * L * 0.12, 0); ctx.lineTo(n * L * 0.16, -L * 0.16) }
+  ctx.stroke()
+  ctx.fillStyle = radial(ctx, -L * 0.12, 0, L * 0.16, '#fff6dc', '#d8c090')
+  ctx.beginPath(); ctx.ellipse(-L * 0.12, 0, L * 0.2, L * 0.1, 0, 0, TAU); ctx.fill()
+  ctx.fillStyle = '#c0782c'
+  ctx.beginPath(); ctx.ellipse(L * 0.15, 0, L * 0.1, L * 0.08, 0, 0, TAU); ctx.fill()
+  ctx.restore()
+}

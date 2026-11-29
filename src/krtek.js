@@ -1,3 +1,4 @@
+import { krtek as kresliKrtekTelo } from './postavy.js'
 // 🐹 Krtek – podhrabe se pod zemí k mraveništi a rozhrabe ho.
 // Ochrana: mraveniště postavené na kameni, cihle nebo zlatě – krtek narazí a odejde.
 
@@ -65,28 +66,12 @@ export function kresliKrtka (ctx, S, t) {
   ctx.save()
   ctx.translate(px, py)
   ctx.scale(k.smer || 1, 1)
-  const kyv = Math.sin(t / 90) * c * 0.03
   // tunel (tmavší díra kolem krtka)
   if (!venku) {
     ctx.fillStyle = 'rgba(40,22,8,.55)'
     ctx.beginPath(); ctx.ellipse(0, 0, c * 0.62, c * 0.42, 0, 0, Math.PI * 2); ctx.fill()
   }
-  // tělo
-  ctx.fillStyle = '#3f3f48'
-  ctx.beginPath(); ctx.ellipse(-c * 0.05, kyv, c * 0.42, c * 0.3, 0, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = 'rgba(255,255,255,.18)'
-  ctx.beginPath(); ctx.ellipse(-c * 0.12, -c * 0.12 + kyv, c * 0.2, c * 0.07, -0.2, 0, Math.PI * 2); ctx.fill()
-  // tlapky
-  ctx.fillStyle = '#f4a6b4'
-  const hrab = Math.sin(t / 70) * c * 0.06
-  ctx.beginPath(); ctx.ellipse(c * 0.25, c * 0.2 + hrab, c * 0.1, c * 0.06, 0.4, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath(); ctx.ellipse(c * 0.12, c * 0.24 - hrab, c * 0.1, c * 0.06, 0.4, 0, Math.PI * 2); ctx.fill()
-  // čumák
-  ctx.beginPath(); ctx.ellipse(c * 0.4, -c * 0.02 + kyv, c * 0.1, c * 0.07, 0, 0, Math.PI * 2); ctx.fill()
-  // očička (zavřená)
-  ctx.strokeStyle = '#111'
-  ctx.lineWidth = Math.max(1, c * 0.03)
-  ctx.beginPath(); ctx.moveTo(c * 0.18, -c * 0.1 + kyv); ctx.lineTo(c * 0.25, -c * 0.1 + kyv); ctx.stroke()
+  kresliKrtekTelo(ctx, c, { t, hrabe: k.faze === 'jde' || k.faze === 'vylez' })
   ctx.restore()
 
   // hvězdičky po nárazu do kamene

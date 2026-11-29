@@ -1,3 +1,4 @@
+import { mravenec as kresliMravenecTelo, dravec as kresliDravce } from './postavy.js'
 // 🐜 Mravenci – chodí po kostkách, nosí cukr domů a při bouřce se schovávají pod střechu.
 // Vylezou jen o jednu kostku nahoru, na vyšší zeď potřebují schody nebo dveře.
 
@@ -267,32 +268,7 @@ export function kresliPtaka (ctx, S, t) {
   ctx.save()
   ctx.translate(px, py)
   ctx.scale(ptak.smer || 1, 1)
-  const mav = utok ? 0.15 : Math.sin(t / 90)
-  ctx.fillStyle = '#5b3a1e'
-  // křídla
-  ctx.beginPath()
-  ctx.moveTo(-L * 0.1, 0)
-  ctx.quadraticCurveTo(-L * 0.3, -L * 0.5 * mav - L * 0.1, -L * 0.65, -L * 0.45 * mav)
-  ctx.quadraticCurveTo(-L * 0.3, L * 0.05, L * 0.05, L * 0.05)
-  ctx.moveTo(L * 0.05, 0)
-  ctx.quadraticCurveTo(L * 0.25, -L * 0.5 * mav - L * 0.1, L * 0.55, -L * 0.45 * mav)
-  ctx.quadraticCurveTo(L * 0.25, L * 0.05, -L * 0.05, L * 0.05)
-  ctx.fill()
-  // tělo, ocas, hlava
-  ctx.fillStyle = '#7a4e2a'
-  ctx.beginPath(); ctx.ellipse(0, L * 0.05, L * 0.28, L * 0.11, 0, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath(); ctx.moveTo(-L * 0.25, L * 0.02); ctx.lineTo(-L * 0.45, -L * 0.04); ctx.lineTo(-L * 0.45, L * 0.14); ctx.fill()
-  ctx.fillStyle = '#f2e6d0'
-  ctx.beginPath(); ctx.arc(L * 0.28, 0, L * 0.1, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#f2b51d'
-  ctx.beginPath(); ctx.moveTo(L * 0.36, -L * 0.02); ctx.lineTo(L * 0.46, L * 0.03); ctx.lineTo(L * 0.36, L * 0.05); ctx.fill()
-  ctx.fillStyle = '#111'
-  ctx.beginPath(); ctx.arc(L * 0.31, -L * 0.03, L * 0.025, 0, Math.PI * 2); ctx.fill()
-  // ulovený mravenec v drápech
-  if (ptak.nese) {
-    ctx.fillStyle = '#2b1a10'
-    ctx.beginPath(); ctx.ellipse(0, L * 0.22, L * 0.1, L * 0.05, 0, 0, Math.PI * 2); ctx.fill()
-  }
+  kresliDravce(ctx, L, { mav: utok ? 0.15 : Math.sin(t / 90), utok, nese: ptak.nese, t })
   ctx.restore()
 }
 
@@ -312,38 +288,7 @@ export function kresliMravence (ctx, S, t) {
     ctx.save()
     ctx.translate(px, py)
     ctx.scale(m.smer || 1, 1)
-    // nohy
-    ctx.strokeStyle = '#2b1a10'
-    ctx.lineWidth = Math.max(1, L * 0.06)
-    ctx.beginPath()
-    for (let n = -1; n <= 1; n++) {
-      const kmit = Math.sin(m.faze + n * 2) * L * 0.08
-      ctx.moveTo(n * L * 0.1, -L * 0.17)
-      ctx.lineTo(n * L * 0.18 + kmit, 0)
-    }
-    // tykadla
-    ctx.moveTo(L * 0.3, -L * 0.25)
-    ctx.lineTo(L * 0.42, -L * 0.42 + Math.sin(t / 150 + m.faze) * L * 0.03)
-    ctx.moveTo(L * 0.28, -L * 0.26)
-    ctx.lineTo(L * 0.34, -L * 0.44)
-    ctx.stroke()
-    // tělo
-    ctx.fillStyle = '#2b1a10'
-    ctx.beginPath(); ctx.ellipse(-L * 0.26, -L * 0.2, L * 0.2, L * 0.14, -0.2, 0, Math.PI * 2); ctx.fill()
-    ctx.beginPath(); ctx.ellipse(0, -L * 0.19, L * 0.11, L * 0.08, 0, 0, Math.PI * 2); ctx.fill()
-    ctx.beginPath(); ctx.arc(L * 0.24, -L * 0.22, L * 0.09, 0, Math.PI * 2); ctx.fill()
-    // lesk
-    ctx.fillStyle = 'rgba(255,255,255,.35)'
-    ctx.beginPath(); ctx.arc(-L * 0.3, -L * 0.27, L * 0.05, 0, Math.PI * 2); ctx.fill()
-    // kousek cukru
-    if (m.nese) {
-      ctx.fillStyle = '#ffffff'
-      ctx.strokeStyle = '#c9d6e3'
-      ctx.lineWidth = 1
-      const s = L * 0.2
-      ctx.fillRect(L * 0.3, -L * 0.42, s, s)
-      ctx.strokeRect(L * 0.3, -L * 0.42, s, s)
-    }
+    kresliMravenecTelo(ctx, L, { faze: m.faze, nese: m.nese, t, id: m.posun * 100 })
     ctx.restore()
     // zmrzlý mravenec – kostka ledu
     if (m.zmrzly) {

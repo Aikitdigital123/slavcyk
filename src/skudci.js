@@ -8,6 +8,7 @@
 //  🌊 povodeň  bere hlínu a mraveniště → hráz z kamene
 //  ❄️ mráz     praská sklo, mrazí     → lucerna v domě
 
+import * as P from './postavy.js'
 import { sousede, prvniKrok, pevna, volna, kryta, vsichniMravenci } from './mravenci.js'
 
 const HORLAVE = new Set(['drevo', 'listi', 'strasak'])
@@ -289,91 +290,26 @@ function kresliSit (ctx, x, y, c, a) {
 
 function kresliMys (ctx, x, y, c, smer, faze, nese) {
   ctx.save(); ctx.translate(x, y); ctx.scale(smer, 1)
-  const L = c * 1.1
-  ctx.strokeStyle = '#d98c9a'; ctx.lineWidth = Math.max(1.5, c * 0.04)
-  ctx.beginPath(); ctx.moveTo(-L * 0.35, -L * 0.12); ctx.quadraticCurveTo(-L * 0.6, -L * 0.05 + Math.sin(faze) * L * 0.08, -L * 0.7, -L * 0.25); ctx.stroke()
-  ctx.fillStyle = '#9aa0a8'
-  ctx.beginPath(); ctx.ellipse(-L * 0.05, -L * 0.16, L * 0.32, L * 0.17, 0, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath(); ctx.ellipse(L * 0.28, -L * 0.17, L * 0.14, L * 0.11, 0.3, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#f1b6c2'
-  ctx.beginPath(); ctx.arc(L * 0.2, -L * 0.33, L * 0.08, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath(); ctx.arc(L * 0.42, -L * 0.15, L * 0.035, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#111'
-  ctx.beginPath(); ctx.arc(L * 0.3, -L * 0.21, L * 0.03, 0, Math.PI * 2); ctx.fill()
-  ctx.strokeStyle = '#6d7178'; ctx.lineWidth = Math.max(1, c * 0.03)
-  ctx.beginPath()
-  ctx.moveTo(L * 0.1, -L * 0.02); ctx.lineTo(L * 0.1 + Math.sin(faze) * L * 0.06, 0)
-  ctx.moveTo(-L * 0.2, -L * 0.02); ctx.lineTo(-L * 0.2 - Math.sin(faze) * L * 0.06, 0)
-  ctx.stroke()
-  if (nese) { ctx.fillStyle = '#fff'; ctx.fillRect(L * 0.38, -L * 0.22, L * 0.18, L * 0.18) }
+  P.mys(ctx, c * 1.15, { faze, nese, t: performance.now() })
   ctx.restore()
 }
 
 function kresliSlimaka (ctx, x, y, c, smer, faze) {
   ctx.save(); ctx.translate(x, y); ctx.scale(smer, 1)
-  const L = c * 1.1
-  ctx.fillStyle = '#c9b98a'
-  ctx.beginPath()
-  ctx.moveTo(-L * 0.4, 0); ctx.lineTo(L * 0.35, 0)
-  ctx.quadraticCurveTo(L * 0.45, -L * 0.15, L * 0.3, -L * 0.18)
-  ctx.lineTo(-L * 0.4, -L * 0.08); ctx.fill()
-  ctx.strokeStyle = '#c9b98a'; ctx.lineWidth = Math.max(1.5, c * 0.035)
-  const k = Math.sin(faze * 0.5) * L * 0.03
-  ctx.beginPath(); ctx.moveTo(L * 0.3, -L * 0.15); ctx.lineTo(L * 0.4 + k, -L * 0.42); ctx.moveTo(L * 0.25, -L * 0.15); ctx.lineTo(L * 0.28, -L * 0.4); ctx.stroke()
-  ctx.fillStyle = '#333'
-  ctx.beginPath(); ctx.arc(L * 0.4 + k, -L * 0.43, L * 0.035, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#a0662f'
-  ctx.beginPath(); ctx.arc(-L * 0.05, -L * 0.28, L * 0.25, 0, Math.PI * 2); ctx.fill()
-  ctx.strokeStyle = '#6e4220'; ctx.lineWidth = Math.max(1.5, c * 0.035)
-  ctx.beginPath()
-  for (let u = 0; u < Math.PI * 4; u += 0.2) {
-    const rr = L * 0.22 * (1 - u / (Math.PI * 4.4))
-    const px = -L * 0.05 + Math.cos(u) * rr; const py = -L * 0.28 + Math.sin(u) * rr
-    u ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
-  }
-  ctx.stroke()
+  P.slimak(ctx, c * 1.1, { faze, t: performance.now() })
   ctx.restore()
 }
 
 function kresliDatla (ctx, x, y, c, smer, klove, mava) {
   ctx.save(); ctx.translate(x, y); ctx.scale(smer, 1)
-  const L = c * 1.2
-  if (mava !== null) {
-    ctx.fillStyle = '#222'
-    ctx.beginPath(); ctx.ellipse(-L * 0.05, -L * 0.2 - Math.sin(mava) * L * 0.2, L * 0.28, L * 0.1, -0.4 * Math.sin(mava), 0, Math.PI * 2); ctx.fill()
-  }
-  ctx.fillStyle = '#222'
-  ctx.beginPath(); ctx.ellipse(0, 0, L * 0.16, L * 0.3, 0.15, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#fff'
-  ctx.beginPath(); ctx.ellipse(L * 0.06, L * 0.04, L * 0.08, L * 0.2, 0.15, 0, Math.PI * 2); ctx.fill()
-  const hx = L * 0.12 + klove * L * 0.08
-  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(hx, -L * 0.32, L * 0.13, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.arc(hx - L * 0.02, -L * 0.42, L * 0.08, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx + L * 0.04, -L * 0.33, L * 0.035, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#555'
-  ctx.beginPath(); ctx.moveTo(hx + L * 0.1, -L * 0.36); ctx.lineTo(hx + L * 0.32, -L * 0.31); ctx.lineTo(hx + L * 0.1, -L * 0.27); ctx.fill()
+  P.datel(ctx, c * 1.2, { klove, mav: mava, t: performance.now() })
   ctx.restore()
 }
 
 function kresliPavouka (ctx, x, y, c, faze) {
-  const L = c * 0.5
-  ctx.strokeStyle = '#222'; ctx.lineWidth = Math.max(1.5, c * 0.035)
-  ctx.beginPath()
-  for (const s of [-1, 1]) {
-    for (let n = 0; n < 4; n++) {
-      const u = -0.6 + n * 0.4
-      const k = Math.sin(faze + n) * 0.15
-      ctx.moveTo(x, y)
-      ctx.lineTo(x + s * L * 0.5, y + (u + k) * L * 0.6)
-      ctx.lineTo(x + s * L * 0.75, y + (u + k) * L * 0.6 + L * 0.3)
-    }
-  }
-  ctx.stroke()
-  ctx.fillStyle = '#2b2b2b'
-  ctx.beginPath(); ctx.arc(x, y, L * 0.28, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath(); ctx.arc(x, y + L * 0.32, L * 0.16, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#fff'
-  ctx.beginPath(); ctx.arc(x - L * 0.06, y + L * 0.36, L * 0.04, 0, Math.PI * 2); ctx.arc(x + L * 0.06, y + L * 0.36, L * 0.04, 0, Math.PI * 2); ctx.fill()
+  ctx.save(); ctx.translate(x, y)
+  P.pavouk(ctx, c * 0.6, { faze, t: performance.now() })
+  ctx.restore()
 }
 
 // ---------- jednotliví škůdci ----------
@@ -478,11 +414,11 @@ const AKCE = {
         const hx = x + c * ((n * 0.37 + 0.1) % 0.85); const hy = y + c * ((n * 0.53 + 0.15) % 0.85)
         ctx.beginPath(); ctx.arc(hx + c * 0.06, hy + c * 0.06, c * 0.06 * Math.min(1, a.cas / 3), 0, Math.PI * 2); ctx.fill()
       }
-      ctx.fillStyle = '#f3e2b5'
       for (let n = 0; n < 7; n++) {
         const u = t / 400 + n * 0.9
         const tx = x + c * 0.5 + Math.cos(u) * c * 0.42; const ty = y + c * 0.5 + Math.sin(u * 1.3) * c * 0.42
-        ctx.beginPath(); ctx.ellipse(tx, ty, c * 0.07, c * 0.035, u, 0, Math.PI * 2); ctx.fill()
+        const smer = Math.atan2(Math.cos(u * 1.3) * 1.3, -Math.sin(u))
+        ctx.save(); ctx.translate(tx, ty); P.termit(ctx, c * 0.45, smer); ctx.restore()
       }
     }
   },
