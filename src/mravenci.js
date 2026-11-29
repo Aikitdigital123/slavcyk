@@ -33,32 +33,45 @@ export function smazMravence () {
 }
 
 // ---------- Mapa světa pro mravence ----------
+// S.ROWS = řady nad zemí a povrch, S.VSE = i s podzemím (chodby pod trávou)
 const nehmotne = t => t === 'mraveniste'
+const dno = S => S.VSE || S.ROWS
 export function pevna (S, r, c) {
-  if (c < 0 || c >= S.COLS || r >= S.ROWS) return true
+  if (c < 0 || c >= S.COLS || r >= dno(S)) return true
   if (r < 0) return false
   const k = S.mrizka[r * S.COLS + c]
   return !!k && !nehmotne(k.t)
 }
-export const volna = (S, r, c) => c >= 0 && c < S.COLS && r >= 0 && r < S.ROWS && !pevna(S, r, c)
+export const volna = (S, r, c) => c >= 0 && c < S.COLS && r >= 0 && r < dno(S) && !pevna(S, r, c)
 export function dopad (S, r, c) {
-  while (r < S.ROWS - 1 && !pevna(S, r + 1, c)) r++
+  while (r < dno(S) - 1 && !pevna(S, r + 1, c)) r++
   return r
 }
+// v zemi (od trávy dolů) se mravenec drží stěn chodby – leze nahoru i dolů
+const vZemi = (S, r) => r >= S.ROWS - 2
+export function drzi (S, r, c) {
+  return pevna(S, r + 1, c) || (vZemi(S, r) && (pevna(S, r, c - 1) || pevna(S, r, c + 1)))
+}
+// pod zemí je mravenec v bezpečí – před žlunou, deštěm i mrazem
+export const podZemi = (S, r) => r >= S.ROWS - 1
 export function kryta (S, r, c) {
+  if (podZemi(S, r)) return true
   for (let rr = r - 1; rr >= 0; rr--) if (pevna(S, rr, c)) return true
   return false
 }
-const jeCukr = (S, r, c) => c >= 0 && c < S.COLS && r >= 0 && r < S.ROWS && S.mrizka[r * S.COLS + c]?.t === 'cukr'
+const jeCukr = (S, r, c) => c >= 0 && c < S.COLS && r >= 0 && r < dno(S) && S.mrizka[r * S.COLS + c]?.t === 'cukr'
 const vedleCukru = (S, r, c) => jeCukr(S, r, c - 1) || jeCukr(S, r, c + 1) || jeCukr(S, r + 1, c)
 
 export function sousede (S, r, c) {
   const out = []
   for (const d of [-1, 1]) {
     const nc = c + d
-    if (volna(S, r, nc)) out.push([dopad(S, r, nc), nc]) // dál po rovině nebo dolů
+    if (volna(S, r, nc)) out.push([drzi(S, r, nc) ? r : dopad(S, r, nc), nc]) // dál po rovině nebo dolů
     else if (pevna(S, r, nc) && volna(S, r - 1, nc) && volna(S, r - 1, c)) out.push([r - 1, nc]) // schod nahoru
   }
+  // šplhání v chodbě nahoru a dolů
+  if (vZemi(S, r - 1) && volna(S, r - 1, c) && drzi(S, r - 1, c)) out.push([r - 1, c])
+  if (vZemi(S, r) && volna(S, r + 1, c)) out.push([drzi(S, r + 1, c) ? r + 1 : dopad(S, r + 1, c), c])
   return out
 }
 
@@ -89,7 +102,7 @@ export function prvniKrok (S, r0, c0, jeCil, smiSem = null) {
 const nebezpeci = S => S.bourka || (ptak && ptak.faze !== 'odlet')
 
 function rozhodni (S, m) {
-  if (!pevna(S, m.r + 1, m.c)) { m.tr = dopad(S, m.r, m.c); m.tc = m.c; return }
+  if (!drzi(S, m.r, m.c)) { m.tr = dopad(S, m.r, m.c); m.tc = m.c; return }
 
   let cil = null
   if (nebezpeci(S)) {
@@ -128,9 +141,9 @@ function dorazil (S, m) {
     m.ceka = 1.2
     doneseno.set(m.domov, (doneseno.get(m.domov) || 0) + 1)
     zasoby.set(m.domov, (zasoby.get(m.domov) || 0) + 1)
-    // zlaťák jen za každý druhý donesený kousek – cukr se vyplatí chránit, ne rozhazovat
+    // zlaťák jen za každý třetí donesený kousek – cukr se vyplatí chránit, ne rozhazovat
     donesenoCelkem++
-    const placeno = donesenoCelkem % 2 === 0
+    const placeno = donesenoCelkem % 3 === 0
     S.odmena(m.c + 0.5, m.r, placeno ? '+1 🪙 🍬' : '🍬', !placeno)
     return
   }
@@ -139,10 +152,11 @@ function dorazil (S, m) {
       if (jeCukr(S, r, c)) {
         const i = r * S.COLS + c
         const k = S.mrizka[i]
-        k.hp = (k.hp ?? CUKR_KOUSKU) - 1
+        // ukousnou jen kousíček a chvíli hryžou – kostka cukru vydrží dvakrát déle
+        k.hp = (k.hp ?? CUKR_KOUSKU) - 0.5
         if (k.hp <= 0) { S.mrizka[i] = null; S.snezeno(c + 0.5, r + 0.5) }
         m.nese = true
-        m.ceka = 0.5
+        m.ceka = 1.4
         m.smer = Math.sign(c - m.c) || m.smer
         return
       }

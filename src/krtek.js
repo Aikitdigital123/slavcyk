@@ -16,7 +16,8 @@ export function aktualizujKrtka (S, t, dt) {
   if (!krtek) {
     if (t < dalsi) return
     const hnizda = []
-    S.mrizka.forEach((k, i) => { if (k?.t === 'mraveniste') hnizda.push(i) })
+    // mraveniště pod zemí krtek nenajde – je zabezpečené
+    S.mrizka.forEach((k, i) => { if (k?.t === 'mraveniste' && i < (S.ROWS - 1) * S.COLS) hnizda.push(i) })
     if (!hnizda.length) { dalsi = t + 10000; return }
     const cilI = hnizda[Math.floor(Math.random() * hnizda.length)]
     const ra = Math.floor(cilI / S.COLS); const ca = cilI % S.COLS

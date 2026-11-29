@@ -26,15 +26,27 @@ function dalsi () {
   if (r.opakovat) naposled.set(r.id, Date.now()); else oznacVideno(r.id)
   const el = document.createElement('div')
   el.id = 'rada'
-  el.innerHTML = `<canvas width="120" height="120"></canvas><div><b>Mravenec Fanda radí:</b><p>${r.text}</p><button type="button">Rozumím 👍</button></div>`
+  el.innerHTML = `<canvas width="120" height="120"></canvas><div><b>Mravenec Fanda radí:</b><p>${r.text}</p></div><i class="rada-cas"></i>`
   document.getElementById('hra').append(el)
   kresliFandu(el.querySelector('canvas'))
-  el.querySelector('button').addEventListener('click', () => dalsi())
+  // ťuknutím zmizí hned, jinak sama – podle délky textu (8–12 s)
+  const doba = Math.min(12000, 8000 + r.text.length * 25)
+  el.style.setProperty('--doba', doba + 'ms')
+  el.addEventListener('pointerdown', e => { e.stopPropagation(); schovej(el) })
   if (r.zvyrazni) document.querySelector(`.slot[data-id="${r.zvyrazni}"]`)?.classList.add('zvyrazneno')
-  // sama zmizí po 14 s
   const moje = r
-  setTimeout(() => { if (aktualni === moje) dalsi() }, 14000)
+  setTimeout(() => { if (aktualni === moje) schovej(el) }, doba)
 }
+
+// bublina odjede a pak přijde další rada (po malé pauze, ať se nehrnou)
+function schovej (el) {
+  if (el.classList.contains('pryc')) return
+  el.classList.add('pryc')
+  document.querySelectorAll('.slot.zvyrazneno').forEach(s => s.classList.remove('zvyrazneno'))
+  const moje = aktualni
+  setTimeout(() => { if (aktualni === moje) { el.remove(); aktualni = null; setTimeout(() => { if (!aktualni) dalsi() }, 1500) } }, 300)
+}
+export const radaOtevrena = () => !!aktualni
 
 let kresliFanduFn = null
 export function nastavKresleniFandy (f) { kresliFanduFn = f }

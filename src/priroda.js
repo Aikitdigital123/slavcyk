@@ -45,7 +45,7 @@ export function aktualizujPrirodu (S, t, dt) {
 
 function starnuti (S) {
   S.mrizka.forEach((k, i) => {
-    if (!k || k.rezervace) return
+    if (!k || k.rezervace || i >= S.ROWS * S.COLS) return // pod zemí nic nestárne
     const r = Math.floor(i / S.COLS); const c = i % S.COLS
     if (k.z) {
       k.zDoba = (k.zDoba || 0) + 1
@@ -71,11 +71,13 @@ function starnuti (S) {
 }
 
 // díry v zemi se zasypou hlínou, tráva zaroste sama
+// vchod do podzemí: pod dírou je vykopaná chodba
+const vchod = (S, c) => S.VSE > S.ROWS && !S.mrizka[S.ROWS * S.COLS + c]
 function zem (S) {
   for (const r of [S.ROWS - 1, S.ROWS - 2]) {
     for (let c = 0; c < S.COLS; c++) {
       const i = r * S.COLS + c
-      if (S.mrizka[i]) { diry.delete(i); continue }
+      if (S.mrizka[i] || vchod(S, c)) { diry.delete(i); continue }
       const doba = (diry.get(i) || 0) + 1
       diry.set(i, doba)
       // spodní řada dřív, aby se zasypávalo zdola
@@ -176,7 +178,7 @@ function zizaly (S, t) {
   dalsiZizala = t + (35000 + Math.random() * 25000) * pomaleji()
   const cile = []
   S.mrizka.forEach((k, i) => {
-    if (!k || k.p || k.z || !['kamen', 'cihla'].includes(k.t) || zizalyNe(k.t)) return
+    if (!k || i >= (S.ROWS - 2) * S.COLS || k.p || k.z || !['kamen', 'cihla'].includes(k.t) || zizalyNe(k.t)) return
     const pod = S.mrizka[i + S.COLS]
     if (pod && (pod.t === 'hlina' || pod.t === 'trava')) cile.push(i)
   })
@@ -211,7 +213,7 @@ export function dohnatCas (S, ms) {
   const s = Math.min(ms / 1000, 3 * 24 * 3600)
   if (s < 30) return
   S.mrizka.forEach((k, i) => {
-    if (!k || k.p || k.t === 'zlato') return
+    if (!k || k.p || k.t === 'zlato' || i >= S.ROWS * S.COLS) return
     const zivot = (ZIVOT[k.t] || 300) + ROZPAD
     if (Math.random() > Math.exp(-s / zivot)) S.mrizka[i] = null
     else if (Math.random() < 1 - Math.exp(-s / (ZIVOT[k.t] || 300))) { k.z = true; k.zDoba = Math.floor(Math.random() * 20) }
@@ -220,7 +222,7 @@ export function dohnatCas (S, ms) {
   for (const r of [S.ROWS - 1, S.ROWS - 2]) {
     for (let c = 0; c < S.COLS; c++) {
       const i = r * S.COLS + c
-      if (!S.mrizka[i]) S.mrizka[i] = { t: r === S.ROWS - 2 && s > 120 ? 'trava' : 'hlina', z: false, p: true }
+      if (!S.mrizka[i] && !vchod(S, c)) S.mrizka[i] = { t: r === S.ROWS - 2 && s > 120 ? 'trava' : 'hlina', z: false, p: true }
     }
   }
   // stromy mezitím zestárly

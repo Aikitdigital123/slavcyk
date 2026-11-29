@@ -30,7 +30,7 @@ const nahodny = a => a[Math.floor(Math.random() * a.length)]
 const blok = (S, r, c) => (r >= 0 && r < S.ROWS && c >= 0 && c < S.COLS) ? S.mrizka[r * S.COLS + c] : null
 function vsechny (S, fn) {
   const out = []
-  S.mrizka.forEach((k, i) => { if (k && fn(k, i)) out.push(i) })
+  S.mrizka.forEach((k, i) => { if (k && i < S.ROWS * S.COLS && fn(k, i)) out.push(i) })
   return out
 }
 function blizko (S, i, typ, dosah) {
@@ -711,7 +711,7 @@ const AKCE = {
         for (const i of vsechny(S, k => k.t === 'sklo' && !k.z && !mrazNe('sklo'))) if (!lucernaBlizko(S, i, dosahLucerny())) S.mrizka[i].z = true
         let teplo = 0; let zima = 0
         for (const m of vsichniMravenci()) {
-          if (m.doma) { teplo++; continue }
+          if (m.doma || m.r >= S.ROWS - 1) { teplo++; continue } // pod zemí nemrzne
           const i = m.r * S.COLS + m.c
           if (kryta(S, m.r, m.c) && lucernaBlizko(S, i, dosahLucerny() + 1)) teplo++
           else { m.zmrzly = true; zima++ }
@@ -738,7 +738,7 @@ const AKCE = {
       ctx.fillStyle = `rgba(255,255,255,${0.85 * sila})`
       const c = S.cell
       S.mrizka.forEach((k, i) => {
-        if (!k) return
+        if (!k || i >= S.ROWS * S.COLS) return
         const r = Math.floor(i / S.COLS)
         if (blok(S, r - 1, i % S.COLS)) return
         ctx.fillRect(S.ox + (i % S.COLS) * c, S.oy + r * c, c, Math.max(2, c * 0.1))

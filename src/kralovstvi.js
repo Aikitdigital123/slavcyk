@@ -16,7 +16,9 @@ import { ptakPoloha, vsichniMravenci, presunDomov, aktualizujMravence, kresliMra
 const COLS = 40 // široký svět – posouvá se
 const STARE_COLS = 16 // starší uložení měla jen 16 sloupců
 const POSUN = 12 // starý svět se vloží doprostřed nového
-const ROWS = 12
+const ROWS = 12 // nebe a povrch (dvě spodní řady jsou tráva a hlína)
+const HLOUBKA = 6 // řady pod zemí – dá se v nich kopat chodby
+const VSE = ROWS + HLOUBKA
 const KLIC = 'slavcyk-kralovstvi-v1'
 
 const KOSTKY = [
@@ -56,6 +58,7 @@ function obnovCeny () {
 }
 const VYLEPSITELNE = new Set(['drevo', 'kamen', 'cihla', 'sklo', 'strecha', 'lucerna'])
 const NASTROJE = [
+  { id: 'krumpac', ikona: '⛏️', nazev: 'Kopat chodbu' },
   { id: 'kladivo', ikona: '🔨', nazev: 'Opravit' },
   { id: 'kybl', ikona: '💧', nazev: 'Hasit' },
   { id: 'guma', ikona: '🧹', nazev: 'Zbourat' }
@@ -83,12 +86,16 @@ let zobrazeniMravenci = -1
 let mravenciEl
 
 const idx = (r, c) => r * COLS + c
+const KOPATELNE = new Set(['hlina', 'trava', 'pisek'])
 
 function vychoziSvet () {
-  mrizka = new Array(ROWS * COLS).fill(null)
+  mrizka = new Array(VSE * COLS).fill(null)
   const dej = (r, c, t) => { mrizka[idx(r, c)] = { t, z: false, p: true } }
   smazPrirodu()
   for (let c = 0; c < COLS; c++) { dej(ROWS - 1, c, 'hlina'); dej(ROWS - 2, c, 'trava') }
+  for (let r = ROWS; r < VSE; r++) for (let c = 0; c < COLS; c++) dej(r, c, 'hlina')
+  // pár kamenů v hlíně – krumpáčem se nevykopou
+  for (const [r, c] of [[ROWS + 3, POSUN + 1], [ROWS + 4, POSUN + 9], [ROWS + 3, 6], [ROWS + 4, 30], [ROWS + 3, 35], [ROWS + 5, POSUN + 5]]) dej(r, c, 'kamen')
   // stromy
   for (const sc of [POSUN + 2, 33]) {
     novyStrom(sc)
@@ -101,7 +108,83 @@ function vychoziSvet () {
   dej(ROWS - 3, 5, 'kamen'); dej(ROWS - 3, 6, 'kamen')
   dej(ROWS - 3, POSUN + 5, 'mraveniste')
   mrizka[idx(ROWS - 3, POSUN + 9)] = { t: 'cukr', z: false }
+  zakladPodzemi()
   mince = 10
+}
+
+// 🕳️ základ podzemí na začátek: dlouhá chodba pod mraveništěm do obou stran mapy,
+// tři vchody (u mraveniště a na koncích) a komůrka s cukrem. Hráč pak krumpáčem kope dál.
+function zakladPodzemi () {
+  const i = mrizka.findIndex((k, j) => k?.t === 'mraveniste' && j < (ROWS - 2) * COLS)
+  if (i < 0) return
+  const nc = i % COLS
+  const R = ROWS // hlavní chodba
+  const volnoNad = c => c >= 1 && c < COLS - 1 && c !== nc && !mrizka[idx(ROWS - 3, c)]
+  const blizkoVolno = cil => { for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4]) if (volnoNad(cil + d)) return cil + d; return Math.max(1, Math.min(COLS - 2, cil)) }
+  const kopej = (r, c) => { if (c >= 0 && c < COLS && r < VSE && mrizka[idx(r, c)]?.t !== 'kamen') mrizka[idx(r, c)] = null }
+  const vchody = [blizkoVolno(nc - 1), blizkoVolno(Math.max(2, nc - 11)), blizkoVolno(Math.min(COLS - 3, nc + 11))]
+  for (const e of vchody) for (let r = ROWS - 2; r <= R; r++) kopej(r, e) // šachty dolů
+  for (let c = Math.min(...vchody); c <= Math.max(...vchody); c++) kopej(R, c) // chodba
+  // komůrka pod chodbou – cukr v ní neleží v cestě
+  const kc = Math.min(COLS - 2, nc + 4)
+  kopej(R + 1, kc - 1); kopej(R + 1, kc)
+  if (!mrizka[idx(R + 1, kc)]) mrizka[idx(R + 1, kc)] = { t: 'cukr', z: false, hp: 10 }
+}
+
+// 💧 vlhkost pod zemí: cukr v zemi vždycky časem zvlhne a rozmočí se – sklad cukru patří nahoru do domečku.
+// Kámen, cihla nebo dřevo pod cukrem a lucerna u něj to jen zpomalí.
+// Když prší do odkryté díry v zemi, vlhne všechno pod zemí třikrát rychleji – nad vchod patří domeček se střechou.
+const SUCHA_PODLAHA = new Set(['kamen', 'cihla', 'drevo', 'zlato', 'sklo'])
+let vlhkoHlaseno = 0
+let dalsiKapka = 0
+// díry v zemi (vchody do podzemí), do kterých prší – nic nad nimi není
+function otevreneVchody () {
+  const out = []
+  for (let c = 0; c < COLS; c++) {
+    if (mrizka[idx(ROWS - 2, c)] || mrizka[idx(ROWS - 1, c)]) continue
+    if (nadNicNeni(idx(ROWS - 2, c))) out.push(c)
+  }
+  return out
+}
+function vlhkostPodZemi (t, dt) {
+  const lucerna = (r, c) => { for (let rr = r - 2; rr <= r + 2; rr++) for (let cc = c - 2; cc <= c + 2; cc++) if (rr >= 0 && rr < VSE && cc >= 0 && cc < COLS && mrizka[idx(rr, cc)]?.t === 'lucerna') return true; return false }
+  const prsi = bourkaTma(t) > 0.4
+  const vchody = prsi ? otevreneVchody() : []
+  if (vchody.length) {
+    // kapky padají do díry
+    if (t > dalsiKapka) {
+      dalsiKapka = t + 60
+      const c = vchody[Math.floor(Math.random() * vchody.length)]
+      castice.push({ x: ox + (c + 0.2 + Math.random() * 0.6) * cell, y: oy + (ROWS - 2) * cell, vx: 0, vy: 160, g: 300, zivot: 0.6, max: 0.6, vel: Math.max(3, cell * 0.07), barva: '#8fd0ff' })
+    }
+    rada({ id: 'prsi-do-diry', text: 'Prší nám do díry v zemi! 🌧️ Pod zemí je teď mokro. Postav nad vchod domeček se střechou – mravenci budou chodit domečkem a dovnitř nezateče.', zvyrazni: 'strecha', opakovat: 180 })
+  }
+  const dest = vchody.length ? 3 : 1
+  for (let i = (ROWS - 1) * COLS; i < VSE * COLS; i++) {
+    const k = mrizka[i]
+    if (k?.t !== 'cukr') continue
+    const r = Math.floor(i / COLS); const c = i % COLS
+    const pod = r + 1 < VSE ? mrizka[idx(r + 1, c)] : { t: 'hlina' }
+    const podlaha = pod && SUCHA_PODLAHA.has(pod.t)
+    const sucho = lucerna(r, c)
+    k.vlhky = true
+    // hlouběji je vlhčeji; na hlíně se kostka rozmočí asi za 4–6 minut, na kameni a u lucerny později
+    const hloubka = 1 + (r - ROWS + 1) * 0.12
+    const ochrana = (podlaha ? 0.5 : 1) * (sucho ? 0.5 : 1)
+    k.hp = (k.hp ?? 10) - dt * hloubka * dest * ochrana / (30 * pomaleji())
+    if (Math.random() < dt * 0.6 * ochrana) castice.push({ x: ox + (c + 0.2 + Math.random() * 0.6) * cell, y: oy + (r + 0.1) * cell, vx: 0, vy: 10, g: 120, zivot: 0.7, max: 0.7, vel: Math.max(3, cell * 0.07), barva: '#8fd0ff' })
+    if (t > vlhkoHlaseno) {
+      vlhkoHlaseno = t + 90000
+      rada({ id: 'vlhkost', text: 'Pod zemí je vlhko 💧 – cukr tam časem zplesniví a rozmočí se. Sklad cukru postav nahoře v domečku se střechou. Do země ať mravenci jen chodí a schovávají se.', zvyrazni: 'strecha', opakovat: 240 })
+    }
+    if (k.hp <= 0) {
+      mrizka[i] = null
+      prach(ox + (c + 0.5) * cell, oy + (r + 0.5) * cell, '#cfe8ff', 12)
+      zprava = { t, text: '💧 Vlhkost rozmočila cukr! Cukr skladuj nahoře v domečku.' }
+      zvuk('neuspech')
+      zmena()
+    }
+  }
 }
 
 function nacti () {
@@ -118,6 +201,10 @@ function nacti () {
       nactiPrirodu(d.priroda); posunStromy(POSUN); d.priroda = undefined
     }
     if (d && !stary && Array.isArray(d.m) && d.m.length === ROWS * COLS) {
+      d.m = d.m.concat(new Array(HLOUBKA * COLS).fill('hlina~')) // dřív bez podzemí
+      d.zaklad = true
+    }
+    if (d && !stary && Array.isArray(d.m) && d.m.length === VSE * COLS) {
       mrizka = d.m.map(v => {
         if (!v) return null
         let t = v; let z = false; let p = false
@@ -125,7 +212,8 @@ function nacti () {
         return PODLE_ID[t] ? { t, z, p } : null
       })
       if (d.priroda) nactiPrirodu(d.priroda)
-      dohnatCas({ mrizka, ROWS, COLS }, Date.now() - d.cas)
+      if (d.zaklad) zakladPodzemi()
+      dohnatCas({ mrizka, ROWS, COLS, VSE }, Date.now() - d.cas)
       mince = Number(d.mince) || 0
       napovedaPryc = true
       if (!d.mravenci) pridejMravence()
@@ -190,9 +278,14 @@ let canvas, ctx, paletaEl, minceEl
 let w = 0, h = 0, cell = 32, ox = 0, oy = 0
 let mraky = [], ptaci = []
 
-// ---------- 🗺️ Kamera: svět je širší než obrazovka ----------
+// ---------- 🗺️ Kamera: svět je širší než obrazovka, dá se přiblížit a oddálit ----------
 let kamera = null
 let cilKamera = 0
+let kameraY = 0 // o kolik je svět posunutý nahoru (pod zem)
+let zaklad = 32 // velikost kostky bez přiblížení
+let zoom = 1
+let nahoreY = 0, doleY = 0 // volné místo mezi horní lištou a paletou
+const ZOOM_MAX = 2.5
 function mezeKamery (k) {
   const max = COLS * cell - w
   return max <= 0 ? max / 2 : Math.max(0, Math.min(max, k))
@@ -201,6 +294,20 @@ function nastavKameru (k, hned = false) {
   cilKamera = mezeKamery(k)
   if (hned || kamera === null) kamera = cilKamera
   ox = Math.round(-kamera)
+}
+function nastavKameruY (k) {
+  const vys = VSE * cell; const okno = doleY - nahoreY
+  // menší svět než okno: sedí dole nad paletou
+  kameraY = vys <= okno ? vys - okno : Math.max(0, Math.min(vys - okno, k))
+  oy = Math.round(nahoreY - kameraY)
+}
+const nejmensiCell = () => Math.min(zaklad, Math.max(12, w / COLS))
+// přiblížení kolem bodu na obrazovce (sx, sy) – to, co je pod prsty, zůstane pod prsty
+function priblizKolem (novyCell, sx, sy, wx = (sx - ox) / cell, wy = (sy - oy) / cell) {
+  cell = Math.round(Math.max(nejmensiCell(), Math.min(zaklad * ZOOM_MAX, novyCell)))
+  zoom = cell / zaklad
+  nastavKameru(wx * cell - sx, true)
+  nastavKameruY(wy * cell - (sy - nahoreY))
 }
 function centrujNaMraveniste (hned = false) {
   const i = mrizka.findIndex(k => k?.t === 'mraveniste')
@@ -225,13 +332,18 @@ function prizpusob () {
   canvas.width = Math.round(w * dpr)
   canvas.height = Math.round(h * dpr)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  const nahore = document.querySelector('.hra-horni').getBoundingClientRect().bottom + 10
-  const dole = paletaEl.getBoundingClientRect().top - 10
-  const stred = kamera === null ? null : (kamera + w / 2) / cell // sloupec uprostřed obrazovky
-  cell = Math.max(12, Math.floor(Math.min(w / 10, (dole - nahore) / ROWS)))
-  oy = Math.round(dole - cell * ROWS)
-  if (stred === null) centrujNaMraveniste(true)
-  else nastavKameru(stred * cell - w / 2, true)
+  nahoreY = document.querySelector('.hra-horni').getBoundingClientRect().bottom + 10
+  doleY = paletaEl.getBoundingClientRect().top - 10
+  const prvni = kamera === null
+  const stredX = prvni ? 0 : (kamera + w / 2) / cell // sloupec uprostřed obrazovky
+  const stredY = prvni ? 0 : (kameraY + (doleY - nahoreY) / 2) / cell
+  // bez přiblížení je vidět celé nebe a kousek podzemí
+  zaklad = Math.max(12, Math.floor(Math.min(w / 10, (doleY - nahoreY) / (ROWS + 2.6))))
+  cell = Math.round(Math.max(nejmensiCell(), Math.min(zaklad * ZOOM_MAX, zaklad * zoom)))
+  if (prvni) { nastavKameruY(0); centrujNaMraveniste(true) } else {
+    nastavKameru(stredX * cell - w / 2, true)
+    nastavKameruY(stredY * cell - (doleY - nahoreY) / 2)
+  }
   if (!mraky.length) {
     for (let i = 0; i < 5; i++) mraky.push({ x: Math.random() * w, y: 0.12 + Math.random() * 0.18, s: 0.6 + Math.random() * 0.7, v: 6 + Math.random() * 14 })
     for (let i = 0; i < 3; i++) ptaci.push({ x: Math.random() * w, y: 0.15 + Math.random() * 0.12, v: 30 + Math.random() * 25, f: Math.random() * 6 })
@@ -277,6 +389,7 @@ function kresliKopce (zakladna, amp, frekv, faze, barva) {
 
 // je nad buňkou nějaká kostka (střecha)?
 function krytaBunka (r, c) {
+  if (r >= ROWS - 1) return true // pod zemí neprší
   for (let rr = r - 1; rr >= 0; rr--) {
     const k = mrizka[idx(rr, c)]
     if (k && k.t !== 'mraveniste') return true
@@ -340,13 +453,37 @@ function kresli (t) {
       ctx.drawImage(textura('hlina', c * 5), x, oy + (ROWS - 1) * cell, cell, cell)
       travaNahore.push([x, oy + (ROWS - 2) * cell, c, true])
     }
-    for (let y = oy + ROWS * cell, n = 0; y < h; y += cell, n++) ctx.drawImage(textura('hlina', c * 3 + n), x, y, cell, cell)
+    // pod světem (a po stranách i podzemí) jen ozdobná hlína
+    const odY = c < 0 || c >= COLS ? oy + ROWS * cell : oy + VSE * cell
+    for (let y = odY, n = 0; y < h; y += cell, n++) ctx.drawImage(textura('hlina', c * 3 + n), x, y, cell, cell)
+  }
+
+  // 🕳️ vykopané chodby a díry v zemi – tmavá hlína uvnitř
+  for (let r = ROWS - 2; r < VSE; r++) {
+    const y = oy + r * cell
+    if (y > h || y + cell < 0) continue
+    for (let c = Math.max(0, odC); c < Math.min(COLS, doC); c++) {
+      if (mrizka[idx(r, c)]) continue
+      const x = ox + c * cell
+      ctx.fillStyle = '#3a2414'
+      ctx.fillRect(x, y, cell + 0.5, cell + 0.5)
+      // stín u stěn chodby
+      const st = cell * 0.18
+      ctx.fillStyle = 'rgba(0,0,0,.28)'
+      if (r > 0 && mrizka[idx(r - 1, c)]) ctx.fillRect(x, y, cell, st)
+      if (c > 0 && mrizka[idx(r, c - 1)]) ctx.fillRect(x, y, st, cell)
+      if (c < COLS - 1 && mrizka[idx(r, c + 1)]) ctx.fillRect(x + cell - st, y, st, cell)
+      // pár kamínků a kořínků, ať chodba žije
+      const hsh = ((r * 131 + c * 31) * 2654435761 >>> 0) / 4294967295
+      ctx.fillStyle = 'rgba(120,80,45,.55)'
+      ctx.beginPath(); ctx.arc(x + cell * (0.2 + hsh * 0.6), y + cell * 0.82, cell * 0.06, 0, Math.PI * 2); ctx.fill()
+    }
   }
 
   // zaoblení volných rohů (nic nad/vedle) – kostky nejsou tak hranaté
   const R = cell * 0.2
   const rohy = (r, c) => {
-    const nad = r > 0 && mrizka[idx(r - 1, c)]; const pod = r < ROWS - 1 && mrizka[idx(r + 1, c)]
+    const nad = r > 0 && mrizka[idx(r - 1, c)]; const pod = r < VSE - 1 && mrizka[idx(r + 1, c)]
     const l = c > 0 && mrizka[idx(r, c - 1)]; const p = c < COLS - 1 && mrizka[idx(r, c + 1)]
     return [!nad && !l ? R : 0, !nad && !p ? R : 0, !pod && !p ? R : 0, !pod && !l ? R : 0]
   }
@@ -369,8 +506,9 @@ function kresli (t) {
   const kladiva = []
   const listi = []
   const vektory = []
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
+  for (let r = 0; r < VSE; r++) {
+    if (oy + r * cell > h || oy + (r + 1) * cell < 0) continue
+    for (let c = Math.max(0, odC); c < Math.min(COLS, doC); c++) {
       const i = idx(r, c)
       const k = mrizka[i]
       if (!k) continue
@@ -429,7 +567,7 @@ function kresli (t) {
         if (!nad || nad.t === 'sklo') { ctx.fillStyle = 'rgba(255,255,240,.22)'; ctx.fillRect(x, y, s, lem) } else if (jiny(nad)) { ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(x, y, s, lem * 1.4) }
         if (c > 0 && !mrizka[idx(r, c - 1)]) { ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(x, y, lem, s) }
         if (c < COLS - 1 && !mrizka[idx(r, c + 1)]) { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + s - lem, y, lem, s) }
-        if (r < ROWS - 1 && !mrizka[idx(r + 1, c)]) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, y + s - lem, s, lem) }
+        if (r < VSE - 1 && !mrizka[idx(r + 1, c)]) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, y + s - lem, s, lem) }
       }
       if (k.z) {
         const d = k.zDoba || 0
@@ -437,6 +575,13 @@ function kresli (t) {
         if (d > 35) { ctx.fillStyle = `rgba(120,0,0,${0.12 + 0.1 * Math.sin(t / 150)})`; ctx.fillRect(x, y, s, s) }
       }
       if (zaobleno) ctx.restore()
+      // vlhký cukr – modravé mokré skvrny
+      if (k.t === 'cukr' && k.vlhky) {
+        ctx.fillStyle = `rgba(90,160,230,${0.18 + 0.5 * (1 - Math.max(0, k.hp ?? 10) / 10)})`
+        ctx.fillRect(x, y + s * 0.45, s, s * 0.55)
+        ctx.fillStyle = 'rgba(120,190,255,.8)'
+        for (const q of [0.25, 0.6, 0.8]) { ctx.beginPath(); ctx.arc(x + s * q, y + s * (0.6 + 0.15 * Math.sin(q * 9)), s * 0.05, 0, Math.PI * 2); ctx.fill() }
+      }
       const lvl = VYLEPSITELNE.has(k.t) ? uroven(k.t) : 1
       if (lvl >= 2 && s === cell && !(k.t === 'drevo' && k.p)) {
         const lesk = ctx.createLinearGradient(x, y, x + s, y + s)
@@ -562,6 +707,15 @@ function kresli (t) {
   // padající kusy a žížaly
   kresliPady()
   kresliPrirodu(ctx, svet(), t)
+
+  // ⬇️ pod zemí je šero – čím hlouběji, tím tmavěji
+  const zemY = oy + ROWS * cell
+  if (zemY < h) {
+    const g = ctx.createLinearGradient(0, zemY, 0, oy + VSE * cell)
+    g.addColorStop(0, 'rgba(20,10,0,.1)'); g.addColorStop(1, 'rgba(20,10,0,.55)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, zemY, w, h - zemY)
+  }
 
   // bouřkové a noční ztmavení
   if (tma > 0) {
@@ -713,7 +867,7 @@ function kresli (t) {
     ctx.fillStyle = '#fff'
     ctx.strokeStyle = 'rgba(20,40,80,.55)'
     ctx.lineWidth = 4
-    const y = oy + cell * 1.2 + Math.sin(t / 300) * 4
+    const y = Math.max(nahoreY + vel, oy + cell * 1.2) + Math.sin(t / 300) * 4
     ctx.strokeText(hlaska, w / 2, y)
     ctx.fillText(hlaska, w / 2, y)
   }
@@ -725,7 +879,7 @@ function kresli (t) {
     ctx.globalAlpha = Math.min(1, (1600 - odVyberu) / 300)
     ctx.font = `bold ${Math.max(22, Math.min(34, w / 20))}px -apple-system, system-ui, sans-serif`
     const sirkaTextu = ctx.measureText(info).width
-    const by = oy + ROWS * cell - cell * 0.9
+    const by = doleY - 40
     ctx.fillStyle = 'rgba(15,30,60,.75)'
     ctx.beginPath()
     if (ctx.roundRect) ctx.roundRect(w / 2 - sirkaTextu / 2 - 18, by - 26, sirkaTextu + 36, 52, 26)
@@ -742,7 +896,7 @@ function kresli (t) {
     ctx.fillStyle = '#fff'
     ctx.strokeStyle = 'rgba(20,40,80,.5)'
     ctx.lineWidth = 4
-    const y = oy + cell * 2 + Math.sin(t / 300) * 6
+    const y = Math.max(nahoreY + 40, oy + cell * 2) + Math.sin(t / 300) * 6
     ctx.strokeText('Vyber kostku dole a ťukej ✨', w / 2, y)
     ctx.fillText('Vyber kostku dole a ťukej ✨', w / 2, y)
   }
@@ -751,7 +905,7 @@ function kresli (t) {
 // ---------- Svět pro mravence ----------
 function svet () {
   return {
-    mrizka, COLS, ROWS, cell, ox, oy,
+    mrizka, COLS, ROWS, VSE, cell, ox, oy,
     bourka: !!bourka && bourkaTma(performance.now()) > 0.3,
     odmena: (fx, fy, text, bezMince = false) => {
       if (!bezMince) mince++
@@ -819,12 +973,13 @@ const TIP_UROVNE = [
   ['Úroveň 8 – Jarní probuzení 🌸: vybuduj celé království – 12 mravenců a ochrana před škůdci!', 'cukr']
 ]
 function rady (t) {
-  if (t < dalsiRada) return
+  if (t < dalsiRada || document.querySelector('.uvod-okno')) return
   dalsiRada = t + 1000
   hlidejCukr(t)
   const ob = obdobi()
   if (t > 2500) rada({ id: 'uvod', text: 'Ahoj Slavčyku! Já jsem mravenec Fanda 🐜. Polož kousek od mraveniště 🍬 cukr – my ho odneseme domů a ty dostaneš 🪙.', zvyrazni: 'cukr' })
-  if (t > 9000) rada({ id: 'posouvani', text: 'Svět je teď větší! 🗺️ Posouvej ho šipkami ◀ ▶ na krajích nebo dvěma prsty. Když se něco děje mimo obrazovku, ukáže se červená šipka.' })
+  if (t > 9000) rada({ id: 'priblizeni', text: 'Dvěma prsty svět posouváš 🗺️. Roztáhni prsty – přiblížíš, stáhni – oddálíš. Když se něco děje mimo obrazovku, ukáže se červená šipka.' })
+  if (t > 25000) rada({ id: 'podzemi', text: 'Pod mraveništěm máme chodbu do obou stran mapy! ⛏️ Krumpáčem kopej další chodby a komůrky. Pod zemí nás žluna, déšť, krtek ani mráz nenajdou.', zvyrazni: 'krumpac' })
   const ui = urovenIdx()
   if (t > 4000) rada({ id: `uroven-${rok()}-${ui}`, text: TIP_UROVNE[ui][0], zvyrazni: TIP_UROVNE[ui][1] })
   // stavový úkol: kolik je mravenců
@@ -854,7 +1009,7 @@ function rady (t) {
   if (sk && TIP_SKUDCE[sk]) rada({ id: 'skudce-' + sk, text: TIP_SKUDCE[sk][0], zvyrazni: TIP_SKUDCE[sk][1] })
   if (t > 60000 && mince >= 15 && !dilnaVidena()) rada({ id: 'dilna', text: 'Máš už dost zlaťáků! 🪙 V 🔧 dílně (dole v paletě) vylepšíš materiál – kostky pak vydrží déle.', zvyrazni: 'dilna' })
 }
-const nadNicNeni = i => { for (let r = Math.floor(i / COLS) - 1; r >= 0; r--) if (mrizka[idx(r, i % COLS)]) return false; return true }
+const nadNicNeni = i => { if (i >= (ROWS - 1) * COLS) return false; for (let r = Math.floor(i / COLS) - 1; r >= 0; r--) if (mrizka[idx(r, i % COLS)]) return false; return true }
 
 let znameZlato = null
 function obnovZlato () {
@@ -913,6 +1068,29 @@ function ukazTitul () {
   zvuk('uspech')
 }
 
+// 📜 krátký úvod – jak se hraje; zmizí ťuknutím kamkoli
+function ukazUvod () {
+  document.querySelector('.uvod-okno')?.remove()
+  const o = document.createElement('div')
+  o.className = 'uvod-okno'
+  o.innerHTML = `<div role="dialog" aria-label="Jak se hraje"><h2>🏰 Jak se hraje</h2><ul>
+    <li><span>👇</span>Vyber dole kostku a ťukni do světa – postavíš ji.</li>
+    <li><span>🍬</span>Polož cukr kousek od mraveniště 🐜. Mravenci ho nosí domů a ty dostáváš 🪙.</li>
+    <li><span>⛏️</span>Pod zemí vedou chodby, krumpáčem kopeš další. Tam jsou mravenci v bezpečí před deštěm i žlunou.</li>
+    <li><span>🏠</span>Nad díru do země postav domeček se střechou. Cukr skladuj v něm – v zemi je vlhko a cukr se rozmočí.</li>
+    <li><span>🔨</span>Prasklé kostky oprav kladivem, oheň uhas 💧 kýblem.</li>
+    <li><span>✌️</span>Dvěma prsty svět posouváš, roztažením přiblížíš, stažením oddálíš.</li>
+  </ul><p class="hraj">Ťukni kamkoli a hraj!</p></div>`
+  o.addEventListener('pointerdown', e => {
+    e.preventDefault()
+    o.classList.add('pryc')
+    setTimeout(() => o.remove(), 250)
+    zvuk('klik')
+  })
+  document.body.append(o)
+}
+let uvodUkazan = false
+
 let drziSipku = 0
 function novyDen () {
   dalsiDest = 0
@@ -935,6 +1113,7 @@ function aktualizuj (t, dt) {
   if (drziSipku) nastavKameru(cilKamera + drziSipku * cell * 12 * dt)
   pohniKamerou(dt)
   aktualizujPady(t, dt)
+  vlhkostPodZemi(t, dt)
   rady(t)
   aktualizujObdobi(dt, { w, h, obdobi: obdobi(), noc: den.noc })
   if (t > 5000) { objevit('borovice'); objevit('jablon') }
@@ -1124,13 +1303,14 @@ function textCastice (x, y, text) {
 
 // ---------- Ovládání ----------
 let posledniPolozeni = null
+let posledniKopani = null // co první prst vykopal těsně před tím, než přišel druhý
 let tah = false
 let posledniBunka = -1
 
 function akce (e) {
   const c = Math.floor((e.clientX - ox) / cell)
   const r = Math.floor((e.clientY - oy) / cell)
-  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return
+  if (c < 0 || c >= COLS || r < 0 || r >= VSE) return
   const i = idx(r, c)
   if (i === posledniBunka) return
   posledniBunka = i
@@ -1142,6 +1322,17 @@ function akce (e) {
     return
   }
   if (vybrano === 'kladivo' && zabijTermity(svet(), i)) { zvuk('opravit'); return }
+  if (vybrano === 'krumpac') {
+    // ⛏️ kope jen hlínu, trávu a písek – vznikne chodba pro mravence
+    if (k && KOPATELNE.has(k.t)) {
+      mrizka[i] = null
+      posledniKopani = { i, k, cas: Date.now() }
+      prach(cx, cy, '#8b5a2b', 10)
+      zvuk('bourat', 'hlina')
+      zmena()
+    } else if (k) { zvuk('tuk'); polozeno.set(i, performance.now() - 150) }
+    return
+  }
   if (vybrano === 'guma' && !k && odstranSit(i)) {
     prach(cx, cy, '#ffffff', 10)
     zvuk('bourat')
@@ -1209,16 +1400,18 @@ const postaveno = () => { let n = 0; for (let i = 0; i < idx(ROWS - 2, 0); i++) 
 
 function zkontrolujStabilitu (t) {
   stabilitaSpinava = false
-  const opora = new Uint8Array(ROWS * COLS)
+  const opora = new Uint8Array(VSE * COLS)
   const fronta = []
   for (let c = 0; c < COLS; c++) { const i = idx(ROWS - 1, c); if (mrizka[i]) { opora[i] = 1; fronta.push(i) } }
+  // podzemí: přírodní hlína a kámen drží vždy, dno taky
+  for (let i = ROWS * COLS; i < VSE * COLS; i++) if (mrizka[i] && (mrizka[i].p || i >= (VSE - 1) * COLS)) { opora[i] = 1; fronta.push(i) }
   // písek drží jen nahoru, ostatní kostky se drží i bokem (stromy, střechy)
   while (fronta.length) {
     const i = fronta.pop()
     const r = Math.floor(i / COLS); const c = i % COLS
     const jePisek = mrizka[i].t === 'pisek'
     for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
-      if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue
+      if (rr < 0 || rr >= VSE || cc < 0 || cc >= COLS) continue
       const j = idx(rr, cc)
       if (opora[j] || !mrizka[j]) continue
       const nahoru = rr === r - 1
@@ -1227,7 +1420,7 @@ function zkontrolujStabilitu (t) {
     }
   }
   const volne = []
-  for (let i = 0; i < ROWS * COLS; i++) if (mrizka[i] && !opora[i]) volne.push(i)
+  for (let i = 0; i < VSE * COLS; i++) if (mrizka[i] && !opora[i]) volne.push(i)
   if (!volne.length) return
   // nepodepřené kostky seskupit do kusů, které padají spolu
   const vKusu = new Map()
@@ -1239,7 +1432,7 @@ function zkontrolujStabilitu (t) {
       const i = f.pop(); kus.push(i)
       const r = Math.floor(i / COLS); const c = i % COLS
       for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
-        if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue
+        if (rr < 0 || rr >= VSE || cc < 0 || cc >= COLS) continue
         const j = idx(rr, cc)
         if (!mrizka[j] || opora[j] || vKusu.has(j)) continue
         if (rr === r && (mrizka[i].t === 'pisek' || mrizka[j].t === 'pisek')) continue
@@ -1263,7 +1456,7 @@ function zkontrolujStabilitu (t) {
     const bunky = kus.map(i => ({ k: mrizka[i], r: Math.floor(i / COLS), c: i % COLS }))
     for (const i of kus) mrizka[i] = null
     let d = 0
-    while (bunky.every(b => b.r + d + 1 < ROWS && !mrizka[idx(b.r + d + 1, b.c)])) d++
+    while (bunky.every(b => b.r + d + 1 < VSE && !mrizka[idx(b.r + d + 1, b.c)])) d++
     if (d === 0) { for (const b of bunky) mrizka[idx(b.r, b.c)] = b.k; continue }
     for (const b of bunky) mrizka[idx(b.r + d, b.c)] = { rezervace: true }
     padajici.push({ bunky, d, dy: 0, v: 0 })
@@ -1422,27 +1615,37 @@ function priprav () {
   zmena()
 
   paletaEl.addEventListener('pointerdown', () => { posledniDotyk = Date.now() })
+  // dva prsty: posouvání do všech stran a roztažením / stažením přibližování
   const prsty = new Map()
-  let posun = null
-  const prumerX = () => { let s = 0; for (const x of prsty.values()) s += x; return s / prsty.size }
+  let stisk = null
+  const dvaPrsty = () => {
+    const [a, b] = [...prsty.values()]
+    return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }
+  }
   canvas.addEventListener('pointerdown', e => {
     posledniDotyk = Date.now()
     try { canvas.setPointerCapture(e.pointerId) } catch {}
-    prsty.set(e.pointerId, e.clientX)
+    prsty.set(e.pointerId, { x: e.clientX, y: e.clientY })
     // ťuknutí na červenou šipku nebezpečí → přesun tam
     const ind = indikatory.find(d => Math.hypot(d.x - e.clientX, d.y - e.clientY) < 36)
     if (ind && prsty.size === 1) { nastavKameru(ind.sl * cell - w / 2); zvuk('klik'); return }
     if (prsty.size >= 2) {
-      // dva prsty = posouvání; co položil první prst před chvilkou, se vrátí
+      // co položil nebo vykopal první prst před chvilkou, se vrátí
       if (posledniPolozeni && Date.now() - posledniPolozeni.cas < 350 && mrizka[posledniPolozeni.i]?.t === posledniPolozeni.t) {
         mrizka[posledniPolozeni.i] = null
         mince += posledniPolozeni.cena
         if (posledniPolozeni.t === 'zlato') { zmenZlato(1); obnovZlato() }
         zmena()
       }
+      if (posledniKopani && Date.now() - posledniKopani.cas < 350 && !mrizka[posledniKopani.i]) {
+        mrizka[posledniKopani.i] = posledniKopani.k
+        zmena()
+      }
       posledniPolozeni = null
+      posledniKopani = null
       tah = false
-      posun = { x: prumerX(), k: cilKamera }
+      const p = dvaPrsty()
+      stisk = { ...p, cell, wx: (p.mx - ox) / cell, wy: (p.my - oy) / cell }
       return
     }
     tah = true
@@ -1450,21 +1653,34 @@ function priprav () {
     akce(e)
   })
   canvas.addEventListener('pointermove', e => {
-    if (prsty.has(e.pointerId)) prsty.set(e.pointerId, e.clientX)
-    if (posun) { nastavKameru(posun.k - (prumerX() - posun.x), true); return }
+    if (prsty.has(e.pointerId)) prsty.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (stisk && prsty.size >= 2) {
+      const p = dvaPrsty()
+      priblizKolem(stisk.cell * p.d / stisk.d, p.mx, p.my, stisk.wx, stisk.wy)
+      return
+    }
     if (tah) akce(e)
   })
   const konec = e => {
     prsty.delete(e.pointerId)
-    if (prsty.size < 2) posun = null
+    if (prsty.size < 2) stisk = null
     if (prsty.size === 0) { tah = false; posledniBunka = -1 }
   }
   canvas.addEventListener('pointerup', konec)
   canvas.addEventListener('pointercancel', konec)
+  // myš a touchpad: kolečko posouvá, s Ctrl (sevření na touchpadu) přibližuje
   canvas.addEventListener('wheel', e => {
     e.preventDefault()
-    nastavKameru(cilKamera + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY), true)
+    posledniDotyk = Date.now()
+    if (e.ctrlKey) { priblizKolem(cell * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); return }
+    const dx = e.shiftKey ? e.deltaY : e.deltaX; const dy = e.shiftKey ? 0 : e.deltaY
+    nastavKameru(cilKamera + dx, true)
+    nastavKameruY(kameraY + dy)
   }, { passive: false })
+  // Safari na Macu: sevření touchpadem
+  let gestoCell = 0
+  canvas.addEventListener('gesturestart', e => { e.preventDefault(); gestoCell = cell })
+  canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (!prsty.size) priblizKolem(gestoCell * e.scale, e.clientX, e.clientY) })
   // šipky ◀ ▶ – držením se svět posouvá
   for (const [id, smer] of [['vlevo', -1], ['vpravo', 1]]) {
     const b = document.getElementById(id)
@@ -1473,6 +1689,7 @@ function priprav () {
   }
 
   document.getElementById('bourka').addEventListener('click', () => spustBourku(performance.now()))
+  document.getElementById('jakHrat').addEventListener('click', () => { zvuk('klik'); ukazUvod() })
   const btnZvuk = document.getElementById('zvuk')
   btnZvuk.textContent = ikonaZvuku()
   btnZvuk.addEventListener('click', () => {
@@ -1522,7 +1739,10 @@ window.__skudce = typ => spustSkudce(typ, svet(), performance.now())
 window.__svet = () => mrizka
 window.__postavy = P
 window.__indikatory = () => indikatory
-window.__kamera = () => kamera
+window.__kamera = () => ({ x: kamera, y: kameraY, cell, zoom })
+window.__bunka = (r, c) => ({ x: ox + (c + 0.5) * cell, y: oy + (r + 0.5) * cell })
+window.__ROWS = ROWS
+window.__mravenciPod = () => vsichniMravenci().filter(m => m.r >= ROWS - 1).length
 window.__den = f => nastavDen(performance.now(), f)
 window.__novyStrom = c => novyStrom(c, 'roste')
 window.__site = () => casSiti(performance.now())
@@ -1531,6 +1751,7 @@ window.__mravenci = () => vsichniMravenci()
 export function spustHru () {
   if (!pripraveno) priprav()
   prizpusob()
+  if (!uvodUkazan) { uvodUkazan = true; ukazUvod() }
   bezi = true
   nastavAktivni(true)
   posledni = performance.now()
