@@ -152,6 +152,7 @@ export function zvuk (co, typ) {
       ton({ f: 1600, f2: 950, dur: 0.45, typ: 'sawtooth', vol: 0.07, vib: 60, vibF: 28, filtr: { typ: 'bandpass', f: 2200, q: 2 }, rev: 0.35 })
       ton({ f: 1500, f2: 850, dur: 0.4, typ: 'sawtooth', vol: 0.06, za: 0.35, vib: 60, vibF: 28, filtr: { typ: 'bandpass', f: 2000, q: 2 }, rev: 0.35 })
       break
+    case 'objev': [1568, 2093, 2637, 3136].forEach((f, n) => ton({ f, dur: 0.25, vol: 0.07, za: n * 0.07, rev: 0.5 })); break
     case 'zluna': for (let n = 0; n < 9; n++) ton({ f: 1900 - n * 70, f2: 1700 - n * 70, dur: 0.07, typ: 'triangle', vol: 0.07, za: n * 0.11, rev: 0.35 }); break
     case 'pisk':
       for (let n = 0; n < 3; n++) ton({ f: r(2700), f2: r(3300), dur: 0.07, vol: 0.06, za: n * 0.1, vib: 150, vibF: 40 })
@@ -186,7 +187,7 @@ function mince (za) {
 
 // ---------- prostředí ----------
 let dalsiPtacek = 0
-export function prostredi (dt, { tma = 0, ohen = false, klid = true }) {
+export function prostredi (dt, { tma = 0, ohen = false, klid = true, noc = 0, obdobi = 1 }) {
   if (!ac || rezim === 0 || ac.state !== 'running') return
   // déšť – smyčka šumu, hlasitost podle bouřky
   if (!destGain) {
@@ -199,7 +200,11 @@ export function prostredi (dt, { tma = 0, ohen = false, klid = true }) {
   // praskání ohně
   if (ohen && Math.random() < dt * 14) sum({ dur: 0.02 + Math.random() * 0.03, vol: 0.05 + Math.random() * 0.12, typ: 'highpass', f: 1500 + Math.random() * 2500, rev: 0 })
   // ptáčci za pěkného počasí
-  if (klid && tma < 0.1 && ac.currentTime > dalsiPtacek) {
+  // cvrčci v létě a na jaře v noci
+  if (noc > 0.6 && obdobi < 2 && Math.random() < dt * 3) {
+    for (let n = 0; n < 3; n++) ton({ f: 4200 + Math.random() * 300, dur: 0.03, vol: 0.02, za: n * 0.05, rev: 0.2 })
+  }
+  if (klid && tma < 0.1 && noc < 0.3 && obdobi !== 3 && ac.currentTime > dalsiPtacek) {
     dalsiPtacek = ac.currentTime + 4 + Math.random() * 7
     const zakl = 2600 + Math.random() * 1200
     const pocet = 2 + Math.floor(Math.random() * 4)

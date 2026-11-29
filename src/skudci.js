@@ -89,6 +89,7 @@ export function smazSkudce () {
   akce = null; site.clear(); ohne.clear(); voda = null; dalsi = 0
   for (const m of vsichniMravenci()) m.zmrzly = false
 }
+export const aktivniSkudce = () => akce?.typ || null
 export const jeSit = i => site.has(i)
 export const jeVoda = i => !!voda && voda.uroven > 0.5 && voda.bunky.has(i)
 export const hori = i => ohne.has(i)
@@ -156,7 +157,20 @@ export function aktualizujSkudce (S, t, dt) {
   if (!akce && t > dalsi && !S.bourka) {
     // začátečník má klid: škůdci až od 12 postavených kostek
     if (postaveno(S) < 12) { dalsi = t + 10000; return }
-    const mozne = TYPY.filter(n => AKCE[n].lze(S))
+    // roční období a noc mění, kdo přichází
+    const VAHY = [
+      { slimak: 3, pavouk: 1, datel: 2, mys: 1, ohen: 1, termiti: 1, povoden: 2, mraz: 0 }, // jaro
+      { slimak: 1, pavouk: 3, datel: 2, mys: 1, ohen: 3, termiti: 1, povoden: 1, mraz: 0 }, // léto
+      { slimak: 1, pavouk: 2, datel: 1, mys: 4, ohen: 1, termiti: 4, povoden: 1, mraz: 0 }, // podzim
+      { slimak: 0, pavouk: 0, datel: 1, mys: 3, ohen: 0, termiti: 0, povoden: 0, mraz: 4 } // zima
+    ][S.obdobi || 0]
+    const mozne = []
+    for (const n of TYPY) {
+      if (!AKCE[n].lze(S)) continue
+      let v = VAHY[n] ?? 1
+      if (n === 'mys' && S.noc > 0.5) v *= 3 // myšice chodí v noci
+      for (let k = 0; k < v; k++) mozne.push(n)
+    }
     if (!mozne.length || !spustSkudce(nahodny(mozne), S, t)) dalsi = t + 8000
   }
   if (akce && AKCE[akce.typ].krok(S, t, dt, akce)) {

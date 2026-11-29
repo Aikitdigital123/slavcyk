@@ -24,6 +24,7 @@ const blok = (S, r, c) => (r >= 0 && r < S.ROWS && c >= 0 && c < S.COLS) ? S.mri
 const nadNic = (S, r, c) => { for (let rr = r - 1; rr >= 0; rr--) if (blok(S, rr, c)) return false; return true }
 const stromovy = k => k?.p && (k.t === 'drevo' || k.t === 'listi' || k.t === 'suche')
 
+export const zizalaAktivni = () => !!zizala
 export function smazPrirodu () { stromy = []; dalsiStrom = 0; diry.clear(); zizala = null; dalsiZizala = 0 }
 export function ulozPrirodu () { return { stromy } }
 export function nactiPrirodu (d) { stromy = Array.isArray(d?.stromy) ? d.stromy : [] }

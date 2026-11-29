@@ -300,3 +300,79 @@ body.rezim-hra .panel { display: none; }
   pointer-events: none;
 }
 .slot .cena::after { content: '🪙'; font-size: 9px; margin-left: 1px; }
+
+/* ---------- úkol ročního období ---------- */
+.ukol {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 60px);
+  left: calc(env(safe-area-inset-left) + 8px);
+  max-width: calc(100% - 16px);
+  font: 700 15px/1.2 -apple-system, system-ui, sans-serif;
+  color: #fff; text-align: left;
+  padding: 8px 14px; border: 0; border-radius: 999px;
+  background: rgba(15, 30, 60, .5);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  cursor: pointer;
+}
+.ukol b { font-size: 17px; }
+@media (max-width: 600px) { .ukol span { display: none; } }
+@media (max-height: 500px) { .ukol { top: calc(env(safe-area-inset-top) + 52px); padding: 5px 10px; font-size: 13px; } }
+#atlasBtn.puls { animation: puls .6s ease-out 3; }
+
+/* ---------- atlas přírody ---------- */
+#atlas {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(10, 20, 40, .55);
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+.atlas-okno {
+  position: relative;
+  width: min(920px, 100%); max-height: 100%;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  background: #fffaf0; color: #2b2218;
+  border-radius: 22px; padding: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .4);
+  font-family: -apple-system, system-ui, sans-serif;
+}
+.atlas-okno h2 { font-size: 24px; margin-right: 44px; }
+.atlas-souhrn { margin-top: 4px; color: #6b5a44; font-weight: 600; }
+.atlas-zavrit {
+  position: absolute; top: 12px; right: 12px;
+  width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: #efe4cf; font-size: 20px; cursor: pointer;
+}
+.atlas-obdobi { margin: 14px 0; padding: 14px; border-radius: 16px; background: #eaf5e1; }
+.atlas-obdobi h3 { font-size: 18px; margin-bottom: 8px; }
+.atlas-obdobi ul { list-style: none; display: grid; gap: 6px; }
+.atlas-obdobi li { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px; background: #fff; overflow: hidden; }
+.atlas-obdobi li i { position: absolute; left: 0; bottom: 0; height: 4px; background: #5cb33a; }
+.atlas-obdobi li.splneno { background: #d4f2c4; }
+.atlas-obdobi li span, .atlas-obdobi li b { position: relative; }
+.atlas-rok { margin-top: 10px; display: flex; align-items: center; gap: 6px; font-size: 22px; flex-wrap: wrap; }
+.atlas-rok span { opacity: .35; }
+.atlas-rok span.hotovo { opacity: 1; }
+.atlas-rok span.ted { opacity: 1; transform: scale(1.25); }
+.atlas-rok em { font-style: normal; font-size: 14px; opacity: .4; }
+.atlas-karty { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.karta { border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 2px 8px rgba(60, 40, 10, .15); }
+.karta canvas { display: block; width: 100%; height: auto; }
+.karta div { padding: 10px 12px 12px; }
+.karta small { color: #8a7458; font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
+.karta h4 { font-size: 16px; margin: 2px 0 4px; }
+.karta p { font-size: 13px; line-height: 1.35; color: #4a3d2c; }
+.karta.neznama h4, .karta.neznama p { color: #9a8f80; }
+.atlas-novy { margin-top: 16px; font: 600 15px -apple-system, system-ui, sans-serif; padding: 10px 16px; border: 0; border-radius: 999px; background: #efe4cf; cursor: pointer; }
+
+/* ---------- titul ---------- */
+.titul-okno { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(10, 20, 40, .6); padding: 16px; }
+.titul-okno > div { max-width: 420px; text-align: center; background: #fffaf0; border-radius: 24px; padding: 28px; font-family: -apple-system, system-ui, sans-serif; color: #2b2218; }
+.titul-okno .medaile { font-size: 84px; animation: hop 1s ease-out; }
+.titul-okno h2 { margin: 8px 0; }
+.titul-okno button { margin-top: 14px; font: 700 18px -apple-system, system-ui, sans-serif; padding: 12px 24px; border: 0; border-radius: 999px; background: #ffd23f; cursor: pointer; }
+@media (max-width: 400px) {
+  .hra-horni button, #mince, .pocitadlo { padding: 4px 7px; min-width: 38px; font-size: 15px; }
+}
+@media (max-width: 360px) { #bourka { display: none !important; } }
