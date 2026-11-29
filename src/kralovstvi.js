@@ -17,7 +17,8 @@ const COLS = 40 // široký svět – posouvá se
 const STARE_COLS = 16 // starší uložení měla jen 16 sloupců
 const POSUN = 12 // starý svět se vloží doprostřed nového
 const ROWS = 12 // nebe a povrch (dvě spodní řady jsou tráva a hlína)
-const HLOUBKA = 6 // řady pod zemí – dá se v nich kopat chodby
+const HLOUBKA = 15 // řady pod zemí – dá se v nich kopat chodby
+const STARA_HLOUBKA = 6 // první verze podzemí
 const VSE = ROWS + HLOUBKA
 const KLIC = 'slavcyk-kralovstvi-v1'
 
@@ -94,8 +95,7 @@ function vychoziSvet () {
   smazPrirodu()
   for (let c = 0; c < COLS; c++) { dej(ROWS - 1, c, 'hlina'); dej(ROWS - 2, c, 'trava') }
   for (let r = ROWS; r < VSE; r++) for (let c = 0; c < COLS; c++) dej(r, c, 'hlina')
-  // pár kamenů v hlíně – krumpáčem se nevykopou
-  for (const [r, c] of [[ROWS + 3, POSUN + 1], [ROWS + 4, POSUN + 9], [ROWS + 3, 6], [ROWS + 4, 30], [ROWS + 3, 35], [ROWS + 5, POSUN + 5]]) dej(r, c, 'kamen')
+  kamenyVZemi()
   // stromy
   for (const sc of [POSUN + 2, 33]) {
     novyStrom(sc)
@@ -112,23 +112,28 @@ function vychoziSvet () {
   mince = 10
 }
 
-// 🕳️ základ podzemí na začátek: dlouhá chodba pod mraveništěm do obou stran mapy,
-// tři vchody (u mraveniště a na koncích) a komůrka s cukrem. Hráč pak krumpáčem kope dál.
+// 🪨 kameny v hlíně (krumpáčem se nevykopou) – hlouběji jich je víc
+function kamenyVZemi () {
+  for (let r = ROWS + 3; r < VSE; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = Math.sin(r * 12.9898 + c * 78.233) * 43758.5453
+      const hsh = x - Math.floor(x)
+      if (hsh < 0.03 + (r - ROWS) * 0.005 && mrizka[idx(r, c)]?.t === 'hlina') mrizka[idx(r, c)] = { t: 'kamen', z: false, p: true }
+    }
+  }
+}
+
+// 🕳️ malý základ podzemí na začátek: díra v zemi a nad ní mraveniště (do díry tak neprší),
+// pod ní krátká šachta a malá chodbička. Hráč pak krumpáčem kope dál.
 function zakladPodzemi () {
   const i = mrizka.findIndex((k, j) => k?.t === 'mraveniste' && j < (ROWS - 2) * COLS)
   if (i < 0) return
-  const nc = i % COLS
-  const R = ROWS // hlavní chodba
-  const volnoNad = c => c >= 1 && c < COLS - 1 && c !== nc && !mrizka[idx(ROWS - 3, c)]
-  const blizkoVolno = cil => { for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4]) if (volnoNad(cil + d)) return cil + d; return Math.max(1, Math.min(COLS - 2, cil)) }
-  const kopej = (r, c) => { if (c >= 0 && c < COLS && r < VSE && mrizka[idx(r, c)]?.t !== 'kamen') mrizka[idx(r, c)] = null }
-  const vchody = [blizkoVolno(nc - 1), blizkoVolno(Math.max(2, nc - 11)), blizkoVolno(Math.min(COLS - 3, nc + 11))]
-  for (const e of vchody) for (let r = ROWS - 2; r <= R; r++) kopej(r, e) // šachty dolů
-  for (let c = Math.min(...vchody); c <= Math.max(...vchody); c++) kopej(R, c) // chodba
-  // komůrka pod chodbou – cukr v ní neleží v cestě
-  const kc = Math.min(COLS - 2, nc + 4)
-  kopej(R + 1, kc - 1); kopej(R + 1, kc)
-  if (!mrizka[idx(R + 1, kc)]) mrizka[idx(R + 1, kc)] = { t: 'cukr', z: false, hp: 10 }
+  const r = Math.floor(i / COLS); const nc = i % COLS
+  // jen když mraveniště stojí na trávě; na stavbě si díru hráč vykope sám
+  if (r !== ROWS - 3 || nc < 1 || nc > COLS - 2 || !['trava', 'hlina'].includes(mrizka[idx(ROWS - 2, nc)]?.t)) return
+  const kopej = (rr, c) => { if (c >= 0 && c < COLS && rr < VSE && mrizka[idx(rr, c)]?.t !== 'kamen') mrizka[idx(rr, c)] = null }
+  for (let rr = ROWS - 2; rr <= ROWS + 1; rr++) kopej(rr, nc) // díra a šachta
+  for (const c of [nc - 2, nc - 1, nc + 1, nc + 2]) kopej(ROWS + 1, c) // chodbička
 }
 
 // 💧 vlhkost pod zemí: cukr v zemi vždycky časem zvlhne a rozmočí se – sklad cukru patří nahoru do domečku.
@@ -157,7 +162,7 @@ function vlhkostPodZemi (t, dt) {
       const c = vchody[Math.floor(Math.random() * vchody.length)]
       castice.push({ x: ox + (c + 0.2 + Math.random() * 0.6) * cell, y: oy + (ROWS - 2) * cell, vx: 0, vy: 160, g: 300, zivot: 0.6, max: 0.6, vel: Math.max(3, cell * 0.07), barva: '#8fd0ff' })
     }
-    rada({ id: 'prsi-do-diry', text: 'Prší nám do díry v zemi! 🌧️ Pod zemí je teď mokro. Postav nad vchod domeček se střechou – mravenci budou chodit domečkem a dovnitř nezateče.', zvyrazni: 'strecha', opakovat: 180 })
+    rada({ id: 'prsi-do-diry', text: 'Prší nám do díry v zemi! 🌧️ Pod zemí je teď mokro. Dej na díru mraveniště, nebo nad ni postav domeček se střechou – dovnitř pak nezateče.', zvyrazni: 'strecha', opakovat: 180 })
   }
   const dest = vchody.length ? 3 : 1
   for (let i = (ROWS - 1) * COLS; i < VSE * COLS; i++) {
@@ -203,6 +208,15 @@ function nacti () {
     if (d && !stary && Array.isArray(d.m) && d.m.length === ROWS * COLS) {
       d.m = d.m.concat(new Array(HLOUBKA * COLS).fill('hlina~')) // dřív bez podzemí
       d.zaklad = true
+    } else if (d && !stary && Array.isArray(d.m) && d.m.length === (ROWS + STARA_HLOUBKA) * COLS) {
+      // první podzemí mělo velkou síť chodeb – zasypat a začít malou dírou
+      d.m = d.m.slice(0, ROWS * COLS)
+      for (let c = 0; c < COLS; c++) {
+        if (!d.m[(ROWS - 1) * COLS + c]) d.m[(ROWS - 1) * COLS + c] = 'hlina~'
+        if (!d.m[(ROWS - 2) * COLS + c]) d.m[(ROWS - 2) * COLS + c] = 'trava~'
+      }
+      d.m = d.m.concat(new Array(HLOUBKA * COLS).fill('hlina~'))
+      d.zaklad = true
     }
     if (d && !stary && Array.isArray(d.m) && d.m.length === VSE * COLS) {
       mrizka = d.m.map(v => {
@@ -212,7 +226,7 @@ function nacti () {
         return PODLE_ID[t] ? { t, z, p } : null
       })
       if (d.priroda) nactiPrirodu(d.priroda)
-      if (d.zaklad) zakladPodzemi()
+      if (d.zaklad) { kamenyVZemi(); zakladPodzemi() }
       dohnatCas({ mrizka, ROWS, COLS, VSE }, Date.now() - d.cas)
       mince = Number(d.mince) || 0
       napovedaPryc = true
@@ -979,7 +993,7 @@ function rady (t) {
   const ob = obdobi()
   if (t > 2500) rada({ id: 'uvod', text: 'Ahoj Slavčyku! Já jsem mravenec Fanda 🐜. Polož kousek od mraveniště 🍬 cukr – my ho odneseme domů a ty dostaneš 🪙.', zvyrazni: 'cukr' })
   if (t > 9000) rada({ id: 'priblizeni', text: 'Dvěma prsty svět posouváš 🗺️. Roztáhni prsty – přiblížíš, stáhni – oddálíš. Když se něco děje mimo obrazovku, ukáže se červená šipka.' })
-  if (t > 25000) rada({ id: 'podzemi', text: 'Pod mraveništěm máme chodbu do obou stran mapy! ⛏️ Krumpáčem kopej další chodby a komůrky. Pod zemí nás žluna, déšť, krtek ani mráz nenajdou.', zvyrazni: 'krumpac' })
+  if (t > 25000) rada({ id: 'podzemi', text: 'Pod mraveništěm je díra do země! ⛏️ Krumpáčem kopej chodby a komůrky – až 15 kostek hluboko. Pod zemí nás žluna, déšť ani mráz nenajdou.', zvyrazni: 'krumpac' })
   const ui = urovenIdx()
   if (t > 4000) rada({ id: `uroven-${rok()}-${ui}`, text: TIP_UROVNE[ui][0], zvyrazni: TIP_UROVNE[ui][1] })
   // stavový úkol: kolik je mravenců
@@ -1076,8 +1090,8 @@ function ukazUvod () {
   o.innerHTML = `<div role="dialog" aria-label="Jak se hraje"><h2>🏰 Jak se hraje</h2><ul>
     <li><span>👇</span>Vyber dole kostku a ťukni do světa – postavíš ji.</li>
     <li><span>🍬</span>Polož cukr kousek od mraveniště 🐜. Mravenci ho nosí domů a ty dostáváš 🪙.</li>
-    <li><span>⛏️</span>Pod zemí vedou chodby, krumpáčem kopeš další. Tam jsou mravenci v bezpečí před deštěm i žlunou.</li>
-    <li><span>🏠</span>Nad díru do země postav domeček se střechou. Cukr skladuj v něm – v zemi je vlhko a cukr se rozmočí.</li>
+    <li><span>⛏️</span>Mraveniště stojí nad dírou do země. Krumpáčem kopej chodby – pod zemí jsou mravenci v bezpečí.</li>
+    <li><span>🏠</span>Do odkryté díry prší – zakryj ji mraveništěm nebo domečkem. Cukr skladuj nahoře, v zemi se rozmočí.</li>
     <li><span>🔨</span>Prasklé kostky oprav kladivem, oheň uhas 💧 kýblem.</li>
     <li><span>✌️</span>Dvěma prsty svět posouváš, roztažením přiblížíš, stažením oddálíš.</li>
   </ul><p class="hraj">Ťukni kamkoli a hraj!</p></div>`
@@ -1406,7 +1420,7 @@ function zkontrolujStabilitu (t) {
   // podzemí: přírodní hlína a kámen drží vždy, dno taky
   for (let i = ROWS * COLS; i < VSE * COLS; i++) if (mrizka[i] && (mrizka[i].p || i >= (VSE - 1) * COLS)) { opora[i] = 1; fronta.push(i) }
   // písek drží jen nahoru, ostatní kostky se drží i bokem (stromy, střechy)
-  while (fronta.length) {
+  const sir = () => { while (fronta.length) {
     const i = fronta.pop()
     const r = Math.floor(i / COLS); const c = i % COLS
     const jePisek = mrizka[i].t === 'pisek'
@@ -1418,7 +1432,15 @@ function zkontrolujStabilitu (t) {
       if (!nahoru && (jePisek || mrizka[j].t === 'pisek')) continue
       opora[j] = 1; fronta.push(j)
     }
+  } }
+  sir()
+  // mraveniště nad dírou drží, když má zem vlevo i vpravo pod sebou
+  for (let i = 0; i < VSE * COLS; i++) {
+    if (mrizka[i]?.t !== 'mraveniste' || opora[i]) continue
+    const r = Math.floor(i / COLS); const c = i % COLS
+    if (r + 1 < VSE && c > 0 && c < COLS - 1 && opora[idx(r + 1, c - 1)] && opora[idx(r + 1, c + 1)]) { opora[i] = 1; fronta.push(i) }
   }
+  sir()
   const volne = []
   for (let i = 0; i < VSE * COLS; i++) if (mrizka[i] && !opora[i]) volne.push(i)
   if (!volne.length) return
@@ -1742,6 +1764,7 @@ window.__indikatory = () => indikatory
 window.__kamera = () => ({ x: kamera, y: kameraY, cell, zoom })
 window.__bunka = (r, c) => ({ x: ox + (c + 0.5) * cell, y: oy + (r + 0.5) * cell })
 window.__ROWS = ROWS
+window.__dejMince = n => { mince += n; zmena() }
 window.__mravenciPod = () => vsichniMravenci().filter(m => m.r >= ROWS - 1).length
 window.__den = f => nastavDen(performance.now(), f)
 window.__novyStrom = c => novyStrom(c, 'roste')

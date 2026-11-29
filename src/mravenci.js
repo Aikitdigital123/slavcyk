@@ -49,8 +49,10 @@ export function dopad (S, r, c) {
 }
 // v zemi (od trávy dolů) se mravenec drží stěn chodby – leze nahoru i dolů
 const vZemi = (S, r) => r >= S.ROWS - 2
+// mraveniště nad dírou je brána do podzemí – mravenec v něm stojí a leze jím nahoru i dolů
+const jeHnizdo = (S, r, c) => r >= 0 && r < dno(S) && c >= 0 && c < S.COLS && S.mrizka[r * S.COLS + c]?.t === 'mraveniste'
 export function drzi (S, r, c) {
-  return pevna(S, r + 1, c) || (vZemi(S, r) && (pevna(S, r, c - 1) || pevna(S, r, c + 1)))
+  return pevna(S, r + 1, c) || jeHnizdo(S, r, c) || (vZemi(S, r) && (pevna(S, r, c - 1) || pevna(S, r, c + 1)))
 }
 // pod zemí je mravenec v bezpečí – před žlunou, deštěm i mrazem
 export const podZemi = (S, r) => r >= S.ROWS - 1
@@ -70,8 +72,8 @@ export function sousede (S, r, c) {
     else if (pevna(S, r, nc) && volna(S, r - 1, nc) && volna(S, r - 1, c)) out.push([r - 1, nc]) // schod nahoru
   }
   // šplhání v chodbě nahoru a dolů
-  if (vZemi(S, r - 1) && volna(S, r - 1, c) && drzi(S, r - 1, c)) out.push([r - 1, c])
-  if (vZemi(S, r) && volna(S, r + 1, c)) out.push([drzi(S, r + 1, c) ? r + 1 : dopad(S, r + 1, c), c])
+  if ((vZemi(S, r - 1) || jeHnizdo(S, r - 1, c)) && volna(S, r - 1, c) && drzi(S, r - 1, c)) out.push([r - 1, c])
+  if ((vZemi(S, r) || jeHnizdo(S, r, c)) && volna(S, r + 1, c)) out.push([drzi(S, r + 1, c) ? r + 1 : dopad(S, r + 1, c), c])
   return out
 }
 
