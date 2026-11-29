@@ -95,44 +95,70 @@ export function kresliKrajinu (ctx, K) {
     ctx.restore()
   }
 
-  const [k1, k2] = KOPCE[obdobi]
   const tmavost = Math.min(0.75, temno * 0.75)
-  // vzdálené kopce s kostelem
-  const daleko = x => zem - cell * 2.6 - cell * 2.2 * (0.5 + 0.5 * Math.sin(x * 0.0045 + 1.1)) - cell * 0.6 * Math.sin(x * 0.013)
-  ctx.fillStyle = mix(mix(k1, '#c9d9e6', 0.35), '#1a2440', tmavost)
+  const T = b => mix(b, '#14203a', tmavost)
+  // rovina Středolabské tabule: daleký obzor, Skorkov na mírném návrší, Jizera, les, pole
+  const obzor = x => zem - cell * 3.0 - cell * 0.25 * Math.sin(x * 0.004 + 1.3)
+  ctx.fillStyle = T(mix(KOPCE[obdobi][0], '#c9d9e6', 0.45))
   ctx.beginPath(); ctx.moveTo(0, h)
-  for (let x = 0; x <= w + 20; x += 16) ctx.lineTo(x, daleko(x))
+  for (let x = 0; x <= w + 20; x += 16) ctx.lineTo(x, obzor(x))
   ctx.lineTo(w, h); ctx.closePath(); ctx.fill()
-  kresliKostel(ctx, w * 0.72, daleko(w * 0.72), cell, temno, noc, obdobi)
-  // řeka Jizera v údolí
-  const rekaY = x => zem - cell * 1.55 + Math.sin(x * 0.006 + 0.5) * cell * 0.25
+  // vzdálený les na obzoru a zámek v Benátkách nad Jizerou
+  ctx.fillStyle = T(mix(obdobi === 3 ? '#8fa3a8' : '#5f8a5a', '#c9d9e6', 0.35))
+  for (let x = 0; x < w * 0.42; x += cell * 0.22) { ctx.beginPath(); ctx.ellipse(x, obzor(x) + cell * 0.05, cell * 0.2, cell * (0.18 + 0.06 * Math.sin(x)), 0, 0, Math.PI * 2); ctx.fill() }
+  kresliZamek(ctx, w * 0.91, obzor(w * 0.91), cell, tmavost, noc)
+  popisek(ctx, 'zámek Benátky', w * 0.91, obzor(w * 0.91) - cell * 1.3, cell, tmavost)
+  popisek(ctx, 'Podbrahy', w * 0.47, obzor(w * 0.47) - cell * 0.35, cell, tmavost)
+  // mírné návrší se Skorkovem
+  const nav = x => zem - cell * 2.35 - cell * 0.55 * Math.exp(-Math.pow((x - w * 0.68) / (w * 0.18), 2))
+  ctx.fillStyle = T(KOPCE[obdobi][0])
+  ctx.beginPath(); ctx.moveTo(0, h)
+  for (let x = 0; x <= w + 20; x += 16) ctx.lineTo(x, nav(x))
+  ctx.lineTo(w, h); ctx.closePath(); ctx.fill()
+  kresliVesnici(ctx, w * 0.68, nav, cell, tmavost, noc, obdobi, t)
+  popisek(ctx, 'Skorkov', w * 0.68, nav(w * 0.68) - cell * 2.15, cell, tmavost, true)
+  // řeka Jizera s vrbami a olšemi na březích
+  const rekaY = x => zem - cell * 1.55 + Math.sin(x * 0.006 + 0.5) * cell * 0.2
   ctx.fillStyle = mix(obdobi === 3 ? '#cfe3f2' : '#5aa7d8', '#14223f', tmavost)
   ctx.beginPath(); ctx.moveTo(0, rekaY(0))
   for (let x = 0; x <= w + 20; x += 16) ctx.lineTo(x, rekaY(x))
-  for (let x = w + 20; x >= 0; x -= 16) ctx.lineTo(x, rekaY(x) + cell * 0.35)
+  for (let x = w + 20; x >= 0; x -= 16) ctx.lineTo(x, rekaY(x) + cell * 0.32)
   ctx.closePath(); ctx.fill()
   ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - tmavost)})`; ctx.lineWidth = 1.5
-  for (let x = (t / 40) % 90 - 90; x < w; x += 90) { ctx.beginPath(); ctx.moveTo(x, rekaY(x) + cell * 0.15); ctx.lineTo(x + 30, rekaY(x + 30) + cell * 0.15); ctx.stroke() }
-  // borový les na bližším kopci
-  const bliz = x => zem - cell * 1.1 - cell * 1.6 * (0.5 + 0.5 * Math.sin(x * 0.009 + 3.7))
-  ctx.fillStyle = mix(k1, '#1a2a30', tmavost)
-  ctx.beginPath(); ctx.moveTo(0, h)
-  for (let x = 0; x <= w + 20; x += 16) ctx.lineTo(x, bliz(x))
-  ctx.lineTo(w, h); ctx.closePath(); ctx.fill()
-  for (let n = 0; n * cell * 0.55 < w + cell; n++) {
-    const x = n * cell * 0.55 + Math.sin(n * 7.3) * cell * 0.2
-    if (Math.sin(n * 2.1) > 0.55) continue // mýtiny
-    kresliBorovici(ctx, x, bliz(x) + cell * 0.15, cell * (0.75 + 0.25 * Math.sin(n * 3.3)), temno, obdobi, t, n)
+  for (let x = (t / 40) % 90 - 90; x < w; x += 90) { ctx.beginPath(); ctx.moveTo(x, rekaY(x) + cell * 0.14); ctx.lineTo(x + 30, rekaY(x + 30) + cell * 0.14); ctx.stroke() }
+  for (let n = 0; n * cell * 1.3 < w + cell; n++) {
+    const x = n * cell * 1.3 + Math.sin(n * 5.1) * cell * 0.4
+    if (Math.sin(n * 1.7) > 0.3) kresliVrbu(ctx, x, rekaY(x) + cell * 0.02, cell * 0.55, tmavost, obdobi, t, n)
   }
-  // nejbližší louka
-  ctx.fillStyle = mix(k2, '#13202a', tmavost)
+  popisek(ctx, 'Jizera', w * 0.4, rekaY(w * 0.4) + cell * 0.24, cell, tmavost, false, true)
+  // les u Otradovic: borovice na písku smíchané s duby
+  const okrajLesa = x => rekaY(x) + cell * 0.55
+  for (let n = 0; n * cell * 0.5 < w * 0.42; n++) {
+    const x = n * cell * 0.5 + Math.sin(n * 7.3) * cell * 0.15
+    const y = okrajLesa(x) + cell * 0.1 * Math.sin(n * 3.1)
+    if (n % 3 === 1) kresliDub(ctx, x, y, cell * (0.7 + 0.2 * Math.sin(n * 2.3)), tmavost, obdobi, t, n)
+    else kresliBorovici(ctx, x, y, cell * (0.75 + 0.25 * Math.sin(n * 3.3)), temno, obdobi, t, n)
+  }
+  popisek(ctx, 'les u Otradovic', w * 0.4, okrajLesa(w * 0.4) - cell * 1.35, cell, tmavost)
+  // pole v rovině podle ročního období
+  const POLE = [['#e8d84a', '#8cc65a'], ['#e2c56a', '#7cb84f'], ['#9a7350', '#c9b07a'], ['#eef3f8', '#dfe7ef']][obdobi]
+  const poleY = x => zem - cell * 0.75 + Math.sin(x * 0.008 + 2) * cell * 0.12
+  for (let pas = 0; pas < 6; pas++) {
+    const x0 = w * 0.42 + pas * w * 0.1 - w * 0.02; const x1 = x0 + w * 0.1 + 2
+    ctx.fillStyle = T(POLE[pas % 2])
+    ctx.beginPath(); ctx.moveTo(x0, poleY(x0)); ctx.lineTo(x1, poleY(x1)); ctx.lineTo(x1 + w * 0.03, h); ctx.lineTo(x0 + w * 0.03, h); ctx.closePath(); ctx.fill()
+    ctx.strokeStyle = `rgba(0,0,0,${0.08 * (1 - tmavost)})`; ctx.lineWidth = 1
+    for (let k = 1; k < 5; k++) { const y = poleY(x0) + k * cell * 0.15; ctx.beginPath(); ctx.moveTo(x0 + 2, y); ctx.lineTo(x1, y); ctx.stroke() }
+  }
+  // nejbližší louka pod lesem
+  ctx.fillStyle = T(KOPCE[obdobi][1])
   ctx.beginPath(); ctx.moveTo(0, h)
-  for (let x = 0; x <= w + 20; x += 16) ctx.lineTo(x, zem + cell * 0.2 - cell * 1.5 * (0.5 + 0.5 * Math.sin(x * 0.011 + 4.1)))
-  ctx.lineTo(w, h); ctx.closePath(); ctx.fill()
+  for (let x = 0; x <= w * 0.44; x += 16) ctx.lineTo(x, zem - cell * 0.55 + Math.sin(x * 0.02) * cell * 0.08)
+  ctx.lineTo(w * 0.46, h); ctx.closePath(); ctx.fill()
   // ranní mlha nad Jizerou
   if (mlha > 0.02) {
     for (let n = 0; n < 3; n++) {
-      const y = rekaY(w / 2) - cell * (0.2 + n * 0.45)
+      const y = rekaY(w / 2) - cell * (0.2 + n * 0.4)
       const m = ctx.createLinearGradient(0, y - cell * 0.6, 0, y + cell * 0.6)
       m.addColorStop(0, 'rgba(255,255,255,0)'); m.addColorStop(0.5, `rgba(240,245,250,${0.5 * mlha})`); m.addColorStop(1, 'rgba(255,255,255,0)')
       ctx.fillStyle = m
@@ -149,6 +175,89 @@ export function kresliKrajinu (ctx, K) {
     }
     ctx.restore()
   }
+}
+
+// nenápadný popisek v krajině
+function popisek (ctx, text, x, y, c, tmavost, vetsi = false, kurziva = false) {
+  ctx.save()
+  ctx.font = `${kurziva ? 'italic ' : ''}${vetsi ? 700 : 600} ${Math.max(11, c * (vetsi ? 0.3 : 0.24))}px -apple-system, system-ui, sans-serif`
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.fillStyle = `rgba(255,255,255,${0.62 - tmavost * 0.25})`
+  ctx.shadowColor = 'rgba(20,40,60,.35)'; ctx.shadowBlur = 3
+  ctx.fillText(text, x, y)
+  ctx.restore()
+}
+
+// Skorkov: kostel s kostnicí, domky se zahrádkami, ovocné stromy
+function kresliVesnici (ctx, cx, nav, c, tm, noc, obdobi, t) {
+  const DOMY = [[-2.6, 0.75, '#efe6d2', '#a2482e'], [-1.7, 0.6, '#f4efe4', '#8a3a24'], [1.3, 0.7, '#e9dcc4', '#9c4a2a'], [2.2, 0.62, '#f2ece0', '#7d3420'], [3.1, 0.55, '#efe3cc', '#a85a34'], [-3.5, 0.55, '#ece2cf', '#8e3e26']]
+  for (const [dx, v, stena, strecha] of DOMY) {
+    const x = cx + dx * c * 0.62; const y = nav(x) + c * 0.05; const s = c * v * 0.62
+    ctx.fillStyle = mix(stena, '#3a4058', tm); ctx.fillRect(x - s * 0.6, y - s * 0.8, s * 1.2, s * 0.8)
+    ctx.fillStyle = mix(strecha, '#2a2030', tm)
+    ctx.beginPath(); ctx.moveTo(x - s * 0.75, y - s * 0.78); ctx.lineTo(x, y - s * 1.35); ctx.lineTo(x + s * 0.75, y - s * 0.78); ctx.closePath(); ctx.fill()
+    ctx.fillStyle = noc > 0.4 ? `rgba(255,210,110,${0.5 + 0.5 * noc})` : mix('#6a7a8a', '#202838', tm)
+    ctx.fillRect(x - s * 0.35, y - s * 0.55, s * 0.22, s * 0.22); ctx.fillRect(x + s * 0.12, y - s * 0.55, s * 0.22, s * 0.22)
+    // komín, v zimě se z něj kouří
+    ctx.fillStyle = mix('#7a4a3a', '#2a2030', tm); ctx.fillRect(x + s * 0.3, y - s * 1.25, s * 0.14, s * 0.3)
+    if (obdobi === 3) for (let k = 0; k < 3; k++) { ctx.fillStyle = `rgba(230,235,240,${0.35 - k * 0.1})`; ctx.beginPath(); ctx.arc(x + s * 0.37 + Math.sin(t / 900 + k + dx) * s * 0.15, y - s * (1.4 + k * 0.3), s * (0.12 + k * 0.05), 0, Math.PI * 2); ctx.fill() }
+    // plot zahrádky
+    ctx.strokeStyle = mix('#c9b28a', '#2a2a38', tm); ctx.lineWidth = 1
+    ctx.beginPath(); ctx.moveTo(x + s * 0.65, y); ctx.lineTo(x + s * 1.3, y)
+    for (let k = 0; k < 4; k++) { ctx.moveTo(x + s * (0.68 + k * 0.2), y); ctx.lineTo(x + s * (0.68 + k * 0.2), y - s * 0.2) }
+    ctx.stroke()
+  }
+  // ovocné stromy v zahradách
+  for (const dx of [-2.15, 1.75, 2.65]) {
+    const x = cx + dx * c * 0.62; const y = nav(x) + c * 0.05
+    kresliDub(ctx, x, y, c * 0.42, tm, obdobi, t, dx * 10, true)
+  }
+  kresliKostel(ctx, cx, nav(cx), c, tm / 0.75, noc, obdobi)
+}
+
+function kresliZamek (ctx, x, y, c, tm, noc) {
+  const s = c * 0.35
+  const stena = mix(mix('#efe4cf', '#c9d9e6', 0.35), '#2e3650', tm)
+  const strecha = mix(mix('#8a4a34', '#c9d9e6', 0.35), '#241c2c', tm)
+  ctx.fillStyle = stena; ctx.fillRect(x - s * 1.6, y - s * 1.1, s * 3.2, s * 1.1)
+  ctx.fillStyle = strecha; ctx.fillRect(x - s * 1.7, y - s * 1.35, s * 3.4, s * 0.28)
+  // věž s cibulí
+  ctx.fillStyle = stena; ctx.fillRect(x - s * 0.3, y - s * 2.1, s * 0.6, s * 1.0)
+  ctx.fillStyle = strecha; ctx.beginPath(); ctx.ellipse(x, y - s * 2.25, s * 0.38, s * 0.25, 0, 0, Math.PI * 2); ctx.fill()
+  ctx.fillRect(x - s * 0.04, y - s * 2.75, s * 0.08, s * 0.35)
+  ctx.fillStyle = noc > 0.4 ? `rgba(255,210,110,${0.4 + 0.5 * noc})` : mix('#8a96a6', '#202838', tm)
+  for (let k = 0; k < 5; k++) ctx.fillRect(x - s * 1.35 + k * s * 0.62, y - s * 0.8, s * 0.22, s * 0.32)
+}
+
+function kresliVrbu (ctx, x, y, v, tm, obdobi, t, n) {
+  ctx.strokeStyle = mix('#6a5a44', '#1a1a20', tm); ctx.lineWidth = Math.max(1.5, v * 0.1)
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - v * 0.7); ctx.stroke()
+  const barva = obdobi === 3 ? null : mix(['#a9cf7a', '#86a86a', '#b8a25a'][Math.min(obdobi, 2)], '#121a18', tm)
+  if (!barva) { ctx.strokeStyle = mix('#8a7a64', '#1a1a20', tm); ctx.lineWidth = 1; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x, y - v * 0.7); ctx.quadraticCurveTo(x + k * v * 0.2, y - v * 1.1, x + k * v * 0.35, y - v * 0.35); ctx.stroke() } return }
+  ctx.fillStyle = barva
+  const kyv = Math.sin(t / 1300 + n) * v * 0.04
+  ctx.beginPath(); ctx.ellipse(x + kyv, y - v * 0.85, v * 0.5, v * 0.38, 0, 0, Math.PI * 2); ctx.fill()
+  // převislé větvičky
+  ctx.strokeStyle = barva; ctx.lineWidth = Math.max(1, v * 0.05)
+  for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(x + k * v * 0.13 + kyv, y - v * 0.7); ctx.lineTo(x + k * v * 0.15 + kyv * 1.5, y - v * 0.25); ctx.stroke() }
+}
+
+function kresliDub (ctx, x, y, v, tm, obdobi, t, n, ovocny = false) {
+  ctx.strokeStyle = mix('#5a4030', '#1a1a20', tm); ctx.lineWidth = Math.max(1.5, v * 0.1)
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - v * 0.8); ctx.stroke()
+  if (obdobi === 3) {
+    ctx.lineWidth = Math.max(1, v * 0.05)
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x, y - v * 0.6); ctx.lineTo(x + k * v * 0.22, y - v * (1.05 + Math.abs(k) * -0.08)); ctx.stroke() }
+    ctx.fillStyle = mix('#ffffff', '#8a95ad', tm * 0.8)
+    ctx.beginPath(); ctx.ellipse(x, y - v * 1.05, v * 0.35, v * 0.06, 0, 0, Math.PI * 2); ctx.fill()
+    return
+  }
+  const zel = mix([ovocny ? '#9ad070' : '#8cc46a', '#4f8a3a', '#d08a2e'][obdobi], '#121a18', tm)
+  const kyv = Math.sin(t / 1400 + n) * v * 0.03
+  ctx.fillStyle = zel
+  for (const [dx, dy, r] of [[0, -1.05, 0.42], [-0.28, -0.88, 0.3], [0.3, -0.9, 0.3], [0, -0.8, 0.3]]) { ctx.beginPath(); ctx.arc(x + kyv + dx * v, y + dy * v, r * v, 0, Math.PI * 2); ctx.fill() }
+  if (ovocny && obdobi === 0) { ctx.fillStyle = mix('#ffe0ea', '#3a3a48', tm); for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(x + Math.sin(k * 2.4 + n) * v * 0.3, y - v * (0.95 + Math.cos(k * 1.7) * 0.15), v * 0.05, 0, Math.PI * 2); ctx.fill() } }
+  if (ovocny && obdobi === 1) { ctx.fillStyle = mix('#d63a2a', '#3a2a2a', tm); for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(x + Math.sin(k * 2.4 + n) * v * 0.28, y - v * (0.9 + Math.cos(k * 1.7) * 0.15), v * 0.045, 0, Math.PI * 2); ctx.fill() } }
 }
 
 function kresliKostel (ctx, x, y, c, temno, noc, obdobi) {

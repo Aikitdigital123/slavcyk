@@ -15,14 +15,15 @@ export const ZAZNAMY = [
   { id: 'kurovec', nazev: 'Lýkožrout (kůrovec)', druh: 'Brouk', text: 'Malý brouk, který se zavrtává pod kůru stromů a hlodá v ní chodbičky.' },
   { id: 'borovice', nazev: 'Borovice lesní', druh: 'Strom', text: 'Má dlouhé jehlice a nahoře oranžovou kůru. Ráda roste na písčité půdě, třeba v lesích kolem Jizery.' },
   { id: 'jablon', nazev: 'Jabloň', druh: 'Strom', text: 'Na jaře kvete bíle a růžově, v létě a na podzim na ní dozrávají jablka.' },
-  { id: 'kostel', nazev: 'Kostel ve Skorkově', druh: 'Místo', text: 'Jeho věž je vidět zdaleka. Podle ní poznáš, že jsi doma ve Skorkově.' },
-  { id: 'jizera', nazev: 'Řeka Jizera', druh: 'Místo', text: 'Teče kolem Skorkova. Po velkých deštích se může rozvodnit a zaplavit louky.' },
+  { id: 'kostel', nazev: 'Kostel ve Skorkově', druh: 'Místo', text: 'Jeho věž je vidět zdaleka. Vedle kostela stojí stará renesanční kostnice.' },
+  { id: 'zamek', nazev: 'Zámek Benátky nad Jizerou', druh: 'Místo', text: 'Zámek kousek proti proudu Jizery. Kdysi na něm pozoroval hvězdy slavný astronom Tycho Brahe.' },
+  { id: 'jizera', nazev: 'Řeka Jizera', druh: 'Místo', text: 'Skorkov leží na jejím pravém břehu. Po velkých deštích se může rozvodnit a zaplavit louky.' },
   { id: 'bourka', nazev: 'Bouřka', druh: 'Počasí', text: 'Blesk je rychlejší než zvuk. Proto nejdřív uvidíš záblesk a hrom uslyšíš až potom.' },
   { id: 'duha', nazev: 'Duha', druh: 'Počasí', text: 'Vzniká, když sluneční světlo prosvítí dešťovými kapkami. Uvidíš ji, když máš slunce za zády.' },
   { id: 'mraz', nazev: 'Mráz a sníh', druh: 'Počasí', text: 'Když teplota klesne pod nulu, voda zmrzne na led a místo deště padá sníh.' },
   { id: 'svetluska', nazev: 'Světluška', druh: 'Brouk', text: 'V teplých letních nocích svítí zadečkem, aby se světlušky navzájem našly.' }
 ]
-const EMOJI = { borovice: '🌲', jablon: '🍎', kostel: '⛪', jizera: '🏞️', bourka: '⛈️', duha: '🌈', mraz: '❄️', svetluska: '✨', zizala: '🪱' }
+const EMOJI = { zamek: '🏰', borovice: '🌲', jablon: '🍎', kostel: '⛪', jizera: '🏞️', bourka: '⛈️', duha: '🌈', mraz: '❄️', svetluska: '✨', zizala: '🪱' }
 
 export const OBDOBI = [
   { id: 'jaro', ikona: '🌱', nazev: 'Jaro na zahrádce ve Skorkově', ukoly: [{ typ: 'cukr', n: 10, ikona: '🍬', text: 'Mravenci donesou domů 10 kousků cukru' }] },

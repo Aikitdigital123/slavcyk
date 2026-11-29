@@ -843,6 +843,7 @@ function aktualizuj (t, dt) {
   aktualizujObdobi(dt, { w, h, obdobi: obdobi(), noc: den.noc })
   if (t > 5000) { objevit('borovice'); objevit('jablon') }
   if (den.noc > 0.3) objevit('kostel')
+  if (t > 40000) objevit('zamek')
   if (pocetMravencu() > 0) objevit('mravenec')
   if (ptakVaruje()) objevit('zluna')
   if (krtekVaruje()) objevit('krtek')
