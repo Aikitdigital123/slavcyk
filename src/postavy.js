@@ -340,3 +340,136 @@ export function termit (ctx, L, u) {
   ctx.beginPath(); ctx.ellipse(L * 0.15, 0, L * 0.1, L * 0.08, 0, 0, TAU); ctx.fill()
   ctx.restore()
 }
+
+// ---------- 🐜 MRAVENIŠTĚ (počátek uprostřed dole) ----------
+function nahoda (seed) { let s = (seed * 9301 + 49297) % 233280 || 1; return () => (s = (s * 9301 + 49297) % 233280) / 233280 }
+export function mraveniste (ctx, c, { seed = 1, t = 0 } = {}) {
+  const W = c * 0.92; const H = c * 0.86
+  const r = nahoda(seed * 7 + 3)
+  stin(ctx, W * 1.05, 0.25)
+  const kopec = () => {
+    ctx.beginPath()
+    ctx.moveTo(-W, 0)
+    ctx.bezierCurveTo(-W * 0.82, -H * 0.5, -W * 0.5, -H * 0.98, -W * 0.08, -H)
+    ctx.quadraticCurveTo(W * 0.08, -H * 1.04, W * 0.2, -H * 0.96)
+    ctx.bezierCurveTo(W * 0.55, -H * 0.9, W * 0.85, -H * 0.45, W, 0)
+    ctx.closePath()
+  }
+  // tělo kupy
+  const g = ctx.createLinearGradient(0, -H, 0, 0)
+  g.addColorStop(0, '#c08d55'); g.addColorStop(0.5, '#96643a'); g.addColorStop(1, '#5e3a1c')
+  kopec(); ctx.fillStyle = g; ctx.fill()
+  ctx.save(); kopec(); ctx.clip()
+  // jehličí a větvičky
+  const JEH = ['#d9b77c', '#a6763f', '#7a4a22', '#e8cf9c', '#8c5a2c']
+  ctx.lineCap = 'round'
+  for (let n = 0; n < 110; n++) {
+    const x = (r() * 2 - 1) * W; const y = -r() * H
+    const d = c * (0.06 + r() * 0.1); const u = r() * Math.PI
+    ctx.strokeStyle = JEH[Math.floor(r() * JEH.length)]
+    ctx.lineWidth = Math.max(1, c * (0.012 + r() * 0.014))
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(u) * d, y + Math.sin(u) * d * 0.6); ctx.stroke()
+  }
+  // zrníčka hlíny
+  for (let n = 0; n < 80; n++) {
+    ctx.fillStyle = r() < 0.5 ? 'rgba(60,35,15,.55)' : 'rgba(235,210,170,.5)'
+    ctx.beginPath(); ctx.arc((r() * 2 - 1) * W, -r() * H, c * (0.008 + r() * 0.014), 0, TAU); ctx.fill()
+  }
+  // světlo zleva, stín zprava
+  const sv = ctx.createRadialGradient(-W * 0.35, -H * 0.75, c * 0.05, -W * 0.2, -H * 0.5, W * 1.3)
+  sv.addColorStop(0, 'rgba(255,235,200,.35)'); sv.addColorStop(0.5, 'rgba(255,235,200,0)'); sv.addColorStop(1, 'rgba(40,20,5,.45)')
+  ctx.fillStyle = sv; ctx.fillRect(-W, -H * 1.1, W * 2, H * 1.1)
+  ctx.restore()
+  kopec(); ctx.strokeStyle = 'rgba(60,32,12,.55)'; ctx.lineWidth = Math.max(1, c * 0.02); ctx.stroke()
+  // vchody
+  for (const [x, y, rx] of [[-W * 0.12, -H * 0.42, c * 0.1], [W * 0.42, -H * 0.2, c * 0.065]]) {
+    ctx.fillStyle = 'rgba(255,225,180,.45)'
+    ctx.beginPath(); ctx.ellipse(x, y - rx * 0.25, rx * 1.15, rx * 0.75, 0, Math.PI, TAU); ctx.fill()
+    const d = ctx.createRadialGradient(x, y + rx * 0.2, 0, x, y, rx)
+    d.addColorStop(0, '#0d0602'); d.addColorStop(1, '#3a1f0c')
+    ctx.fillStyle = d; ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.68, 0, 0, TAU); ctx.fill()
+  }
+  // trsy trávy u paty
+  ctx.lineCap = 'round'
+  for (const zakl of [-W * 0.95, W * 0.9]) {
+    for (let n = 0; n < 5; n++) {
+      const x = zakl + (n - 2) * c * 0.04
+      const kyv = Math.sin(t / 700 + n + zakl) * c * 0.03
+      ctx.strokeStyle = n % 2 ? '#4caf50' : '#2e7d32'; ctx.lineWidth = Math.max(1.2, c * 0.025)
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.quadraticCurveTo(x + kyv * 0.5, -c * 0.1, x + kyv + (n - 2) * c * 0.02, -c * (0.16 + (n % 3) * 0.04)); ctx.stroke()
+    }
+  }
+  ctx.lineCap = 'butt'
+}
+
+// ---------- 🧑‍🌾 STRAŠÁK (počátek uprostřed dole) ----------
+export function strasak (ctx, c, { t = 0 } = {}) {
+  stin(ctx, c * 0.3, 0.2)
+  ctx.save()
+  ctx.rotate(Math.sin(t / 900) * 0.035)
+  // tyč
+  const tg = ctx.createLinearGradient(-c * 0.05, 0, c * 0.05, 0)
+  tg.addColorStop(0, '#9a6c40'); tg.addColorStop(1, '#5e3c1e')
+  ctx.fillStyle = tg; ctx.fillRect(-c * 0.045, -c * 1.05, c * 0.09, c * 1.05)
+  // příčka a sláma v rukávech
+  ctx.fillStyle = '#7a5230'; ctx.fillRect(-c * 0.48, -c * 0.8, c * 0.96, c * 0.06)
+  ctx.lineCap = 'round'
+  for (const s of [-1, 1]) {
+    for (let n = 0; n < 6; n++) {
+      ctx.strokeStyle = n % 2 ? '#e8c96a' : '#c9a443'; ctx.lineWidth = Math.max(1, c * 0.018)
+      const u = (n - 2.5) * 0.18
+      ctx.beginPath(); ctx.moveTo(s * c * 0.42, -c * 0.77); ctx.lineTo(s * c * (0.42 + Math.cos(u) * 0.13), -c * 0.77 + Math.sin(u) * c * 0.12); ctx.stroke()
+    }
+  }
+  // kostkovaná košile
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(-c * 0.38, -c * 0.86); ctx.lineTo(c * 0.38, -c * 0.86); ctx.lineTo(c * 0.42, -c * 0.72)
+  ctx.lineTo(c * 0.2, -c * 0.7); ctx.lineTo(c * 0.24, -c * 0.38); ctx.lineTo(-c * 0.24, -c * 0.38); ctx.lineTo(-c * 0.2, -c * 0.7)
+  ctx.lineTo(-c * 0.42, -c * 0.72); ctx.closePath()
+  ctx.fillStyle = '#b8352a'; ctx.fill()
+  ctx.clip()
+  ctx.fillStyle = 'rgba(30,60,140,.45)'
+  for (let x = -c * 0.45; x < c * 0.45; x += c * 0.12) ctx.fillRect(x, -c, c * 0.05, c)
+  for (let y = -c * 0.9; y < -c * 0.35; y += c * 0.12) ctx.fillRect(-c * 0.5, y, c, c * 0.05)
+  ctx.fillStyle = 'rgba(255,240,210,.25)'
+  for (let x = -c * 0.42; x < c * 0.45; x += c * 0.12) ctx.fillRect(x, -c, c * 0.012, c)
+  ctx.restore()
+  ctx.strokeStyle = 'rgba(60,15,10,.5)'; ctx.lineWidth = 1
+  ctx.beginPath(); ctx.moveTo(0, -c * 0.84); ctx.lineTo(0, -c * 0.4); ctx.stroke()
+  ctx.fillStyle = '#f2e6c8'
+  for (const y of [-0.76, -0.64, -0.52]) { ctx.beginPath(); ctx.arc(c * 0.03, c * y, c * 0.018, 0, TAU); ctx.fill() }
+  // sláma pod košilí
+  for (let n = 0; n < 7; n++) {
+    ctx.strokeStyle = n % 2 ? '#e8c96a' : '#c9a443'; ctx.lineWidth = Math.max(1, c * 0.018)
+    const x = (n - 3) * c * 0.06
+    ctx.beginPath(); ctx.moveTo(x, -c * 0.39); ctx.lineTo(x * 1.2, -c * (0.27 + (n % 3) * 0.02)); ctx.stroke()
+  }
+  // hlava z pytloviny
+  const hy = -c * 1.0
+  const hg = ctx.createRadialGradient(-c * 0.06, hy - c * 0.06, c * 0.02, 0, hy, c * 0.2)
+  hg.addColorStop(0, '#efdcb2'); hg.addColorStop(1, '#bfa476')
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, hy, c * 0.17, c * 0.18, 0, 0, TAU); ctx.fill()
+  ctx.strokeStyle = 'rgba(90,60,30,.5)'; ctx.lineWidth = 1; ctx.stroke()
+  // provázek u krku
+  ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = Math.max(1.5, c * 0.025)
+  ctx.beginPath(); ctx.moveTo(-c * 0.1, hy + c * 0.16); ctx.lineTo(c * 0.1, hy + c * 0.16); ctx.stroke()
+  // obličej – křížkové oči, prošitá pusa
+  ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = Math.max(1.2, c * 0.022)
+  for (const s of [-1, 1]) {
+    const ex = s * c * 0.07; const ey = hy - c * 0.03
+    ctx.beginPath(); ctx.moveTo(ex - c * 0.03, ey - c * 0.03); ctx.lineTo(ex + c * 0.03, ey + c * 0.03); ctx.moveTo(ex + c * 0.03, ey - c * 0.03); ctx.lineTo(ex - c * 0.03, ey + c * 0.03); ctx.stroke()
+  }
+  ctx.beginPath(); ctx.arc(0, hy + c * 0.02, c * 0.08, 0.3, Math.PI - 0.3); ctx.stroke()
+  for (let n = -2; n <= 2; n++) { ctx.beginPath(); ctx.moveTo(n * c * 0.03, hy + c * 0.08); ctx.lineTo(n * c * 0.03, hy + c * 0.12); ctx.stroke() }
+  // klobouk
+  ctx.fillStyle = '#5a3a1e'
+  ctx.beginPath(); ctx.ellipse(0, hy - c * 0.14, c * 0.3, c * 0.055, -0.05, 0, TAU); ctx.fill()
+  const kg = ctx.createLinearGradient(0, hy - c * 0.34, 0, hy - c * 0.14)
+  kg.addColorStop(0, '#7a5230'); kg.addColorStop(1, '#4a2f18')
+  ctx.fillStyle = kg
+  ctx.beginPath(); ctx.moveTo(-c * 0.15, hy - c * 0.15); ctx.lineTo(-c * 0.12, hy - c * 0.33); ctx.quadraticCurveTo(0, hy - c * 0.37, c * 0.12, hy - c * 0.33); ctx.lineTo(c * 0.15, hy - c * 0.15); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = '#b8352a'; ctx.fillRect(-c * 0.145, hy - c * 0.2, c * 0.29, c * 0.04)
+  ctx.lineCap = 'butt'
+  ctx.restore()
+}

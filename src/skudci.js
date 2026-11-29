@@ -260,25 +260,44 @@ function aktualizujVodu (S, t, dt) {
 }
 function kresliVodu (ctx, S, t) {
   const c = S.cell
-  ctx.fillStyle = 'rgba(50,130,220,.55)'
-  const plna = new Set(voda.bunky)
-  for (const i of plna) {
-    const x = S.ox + (i % S.COLS) * c; const y = S.oy + Math.floor(i / S.COLS) * c
-    const nahore = !plna.has(i - S.COLS)
-    const h = nahore ? c * voda.uroven : c
-    ctx.fillRect(x, y + c - h, c, h)
-    if (nahore) {
-      ctx.fillStyle = 'rgba(220,240,255,.7)'
-      ctx.fillRect(x, y + c - h + Math.sin(t / 200 + i) * 2, c, 2)
-      ctx.fillStyle = 'rgba(50,130,220,.55)'
+  const plna = voda.bunky
+  const r0 = Math.min(...voda.radky); const r1 = Math.max(...voda.radky)
+  const dno = S.oy + (r1 + 1) * c
+  // úseky vody v každé řadě – hladina jako plynulá vlna
+  for (let r = r0; r <= r1; r++) {
+    let c0 = -1
+    for (let cc = 0; cc <= S.COLS; cc++) {
+      const je = cc < S.COLS && plna.has(r * S.COLS + cc)
+      if (je && c0 < 0) c0 = cc
+      if (!je && c0 >= 0) {
+        const xa = cc === S.COLS && c0 === 0 ? 0 : S.ox + c0 * c
+        const xb = S.ox + cc * c
+        const levyKraj = c0 === 0 ? 0 : xa
+        const pravyKraj = cc === S.COLS ? S.w : xb
+        const horni = !plna.has((r - 1) * S.COLS + c0)
+        const hladina = S.oy + r * c + (horni ? c * (1 - voda.uroven) : 0)
+        const spodek = S.oy + (r + 1) * c
+        const g = ctx.createLinearGradient(0, S.oy + r0 * c + c * (1 - voda.uroven), 0, dno)
+        g.addColorStop(0, 'rgba(90,170,235,.62)'); g.addColorStop(1, 'rgba(25,80,160,.72)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.moveTo(levyKraj, spodek)
+        for (let x = levyKraj; x <= pravyKraj; x += 6) ctx.lineTo(x, hladina + (horni ? Math.sin(t / 260 + x * 0.05) * c * 0.04 : 0))
+        ctx.lineTo(pravyKraj, spodek)
+        ctx.closePath(); ctx.fill()
+        if (horni) {
+          ctx.strokeStyle = 'rgba(235,248,255,.8)'; ctx.lineWidth = Math.max(1.5, c * 0.03)
+          ctx.beginPath()
+          for (let x = levyKraj; x <= pravyKraj; x += 6) { const y = hladina + Math.sin(t / 260 + x * 0.05) * c * 0.04; x === levyKraj ? ctx.moveTo(x, y) : ctx.lineTo(x, y) }
+          ctx.stroke()
+          // odlesky
+          ctx.fillStyle = 'rgba(255,255,255,.35)'
+          for (let x = levyKraj + 10; x < pravyKraj; x += c * 0.9) ctx.fillRect(x + Math.sin(t / 500 + x) * 8, hladina + c * 0.18, c * 0.25, 2)
+        }
+        c0 = -1
+      }
     }
   }
-  // přítok zpoza okrajů
-  const r0 = Math.min(...voda.radky); const r1 = Math.max(...voda.radky)
-  const h = (r1 - r0 + voda.uroven) * c
-  const yb = S.oy + (r1 + 1) * c
-  if (plna.has(r1 * S.COLS)) ctx.fillRect(0, yb - h, S.ox, h)
-  if (plna.has(r1 * S.COLS + S.COLS - 1)) ctx.fillRect(S.ox + S.COLS * c, yb - h, S.ox + 2, h)
 }
 
 // ---------- kreslení postaviček ----------

@@ -223,7 +223,20 @@ function krytaBunka (r, c) {
 }
 
 const MATERIAL_ZEM = new Set(['hlina', 'trava'])
-const nepruhledne = k => k && k.t !== 'sklo' && k.t !== 'lucerna' && k.t !== 'mraveniste'
+const nepruhledne = k => k && k.t !== 'sklo' && k.t !== 'lucerna' && k.t !== 'mraveniste' && k.t !== 'strasak'
+
+const vzory = new Map()
+function vzorListi (typ, i) {
+  const v = (i * 2654435761 >>> 0) % 3
+  const klic = typ + v + ':' + cell + ':' + ox + ':' + oy
+  if (!vzory.has(klic)) {
+    if (vzory.size > 40) vzory.clear()
+    const vz = ctx.createPattern(textura(typ, v), 'repeat')
+    try { vz.setTransform(new DOMMatrix().translate(ox, oy).scale(cell / 32)) } catch {}
+    vzory.set(klic, vz)
+  }
+  return vzory.get(klic)
+}
 
 // ---------- Hlavní kreslení ----------
 function kresli (t) {
@@ -276,27 +289,43 @@ function kresli (t) {
   // ozdobná zem po stranách a pod mřížkou
   const odC = -Math.ceil(ox / cell) - 1
   const doC = COLS + Math.ceil((w - ox - COLS * cell) / cell) + 1
+  const travaNahore = [] // [x, y] horních hran trávy pro stébla
   for (let c = odC; c < doC; c++) {
     const x = ox + c * cell
     if (c < 0 || c >= COLS) {
       ctx.drawImage(textura('trava', c * 7), x, oy + (ROWS - 2) * cell, cell, cell)
       ctx.drawImage(textura('hlina', c * 5), x, oy + (ROWS - 1) * cell, cell, cell)
+      travaNahore.push([x, oy + (ROWS - 2) * cell, c])
     }
     for (let y = oy + ROWS * cell, n = 0; y < h; y += cell, n++) ctx.drawImage(textura('hlina', c * 3 + n), x, y, cell, cell)
   }
+
+  // zaoblení volných rohů (nic nad/vedle) – kostky nejsou tak hranaté
+  const R = cell * 0.2
+  const rohy = (r, c) => {
+    const nad = r > 0 && mrizka[idx(r - 1, c)]; const pod = r < ROWS - 1 && mrizka[idx(r + 1, c)]
+    const l = c > 0 && mrizka[idx(r, c - 1)]; const p = c < COLS - 1 && mrizka[idx(r, c + 1)]
+    return [!nad && !l ? R : 0, !nad && !p ? R : 0, !pod && !p ? R : 0, !pod && !l ? R : 0]
+  }
+  const zaobli = (x, y, s, rr) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, s, s, rr); else ctx.rect(x, y, s, s) }
+  const LISTY = new Set(['listi', 'suche'])
+  const VEKTOR = new Set(['mraveniste', 'strasak'])
 
   // stíny kostek na pozadí (hloubka)
   ctx.fillStyle = 'rgba(10,20,40,.16)'
   const sv = Math.max(2, cell * 0.08)
   for (let i = 0; i < ROWS * COLS; i++) {
     const k = mrizka[i]
-    if (!k || k.t === 'sklo' || k.t === 'mraveniste' || k.t === 'strasak') continue
-    ctx.fillRect(ox + (i % COLS) * cell + sv, oy + Math.floor(i / COLS) * cell + sv, cell, cell)
+    if (!k || k.t === 'sklo' || VEKTOR.has(k.t) || LISTY.has(k.t) || (k.t === 'drevo' && k.p)) continue
+    const r = Math.floor(i / COLS); const c = i % COLS
+    zaobli(ox + c * cell + sv, oy + r * cell + sv, cell, rohy(r, c)); ctx.fill()
   }
 
   // kostky
   const lucerny = []
   const kladiva = []
+  const listi = []
+  const vektory = []
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const i = idx(r, c)
@@ -321,12 +350,35 @@ function kresli (t) {
         x += (cell - s) / 2
         y += cell - s
       }
+      if (k.z) {
+        const d = k.zDoba || 0
+        kladiva.push([x + s / 2, y, d > 35])
+      }
+      if (LISTY.has(k.t)) { listi.push({ i, k, x, y, s }); continue }
+      if (VEKTOR.has(k.t)) { vektory.push({ i, k, x, y, s }); continue }
       // tráva pod jinou kostkou zhnědne na hlínu
       let typ = k.t
       if (typ === 'trava' && r > 0 && nepruhledne(mrizka[idx(r - 1, c)])) typ = 'hlina'
+      if (typ === 'trava' && s === cell) travaNahore.push([x, y, i])
+      if (k.t === 'drevo' && k.p) {
+        // kmen stromu: užší, s kůrou a kořeny u země
+        const sir = s * 0.6; const kx = x + (s - sir) / 2
+        const dole = r < ROWS - 1 && mrizka[idx(r + 1, c)] && !(mrizka[idx(r + 1, c)].t === 'drevo' && mrizka[idx(r + 1, c)].p)
+        ctx.save(); ctx.beginPath()
+        if (dole) { ctx.moveTo(kx, y); ctx.lineTo(kx + sir, y); ctx.lineTo(kx + sir, y + s * 0.7); ctx.quadraticCurveTo(kx + sir + s * 0.12, y + s * 0.95, kx + sir + s * 0.2, y + s); ctx.lineTo(kx - s * 0.2, y + s); ctx.quadraticCurveTo(kx - s * 0.12, y + s * 0.95, kx, y + s * 0.7); ctx.closePath() } else ctx.rect(kx, y, sir, s)
+        ctx.clip()
+        ctx.drawImage(textura('kmen', i), x - s * 0.2, y, s * 1.4, s)
+        ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(kx + sir * 0.75, y, sir * 0.25, s)
+        ctx.restore()
+        if (k.z) ctx.drawImage(praskliny((k.zDoba || 0) < 15 ? 0 : (k.zDoba || 0) < 30 ? 1 : 2), x, y, s, s)
+        continue
+      }
+      const rr = s === cell && k.t !== 'sklo' ? rohy(r, c) : [0, 0, 0, 0]
+      const zaobleno = rr.some(v => v)
+      if (zaobleno) { ctx.save(); zaobli(x, y, s, rr); ctx.clip() }
       ctx.drawImage(textura(typ, (i * 2654435761) >>> 0), x, y, s, s)
       // světlo a stín na hranách: světlá horní hrana pod širým nebem, tmavší hrany do prázdna
-      if (s === cell && k.t !== 'mraveniste' && k.t !== 'strasak' && k.t !== 'sklo') {
+      if (s === cell && k.t !== 'sklo') {
         const lem = Math.max(1.5, cell * 0.05)
         const nad = r > 0 ? mrizka[idx(r - 1, c)] : null
         // stejný materiál vedle sebe splyne, jiný materiál dostane jemný přechod
@@ -340,8 +392,8 @@ function kresli (t) {
         const d = k.zDoba || 0
         ctx.drawImage(praskliny(d < 15 ? 0 : d < 30 ? 1 : 2), x, y, s, s)
         if (d > 35) { ctx.fillStyle = `rgba(120,0,0,${0.12 + 0.1 * Math.sin(t / 150)})`; ctx.fillRect(x, y, s, s) }
-        kladiva.push([x + s / 2, y, d > 35])
       }
+      if (zaobleno) ctx.restore()
       if (k.t === 'lucerna') lucerny.push([x + s / 2, y + s / 2])
       if (k.t === 'zlato') {
         const f = (t / 1400 + i * 0.37) % 1
@@ -355,6 +407,65 @@ function kresli (t) {
         }
       }
     }
+  }
+
+  // 🌱 stébla trávy na horních hranách – vlní se ve větru
+  ctx.lineCap = 'round'
+  for (const [x, y, sid] of travaNahore) {
+    for (let n = 0; n < 6; n++) {
+      const hsh = ((sid * 31 + n * 17) * 2654435761 >>> 0) / 4294967295
+      const bx = x + cell * (0.08 + n * 0.16 + hsh * 0.06)
+      const vys = cell * (0.1 + hsh * 0.14)
+      const kyv = Math.sin(t / 650 + bx * 0.05) * cell * 0.05
+      ctx.strokeStyle = n % 3 === 0 ? '#2f7d22' : n % 3 === 1 ? '#4caf3a' : '#7ccf55'
+      ctx.lineWidth = Math.max(1.2, cell * 0.035)
+      ctx.beginPath(); ctx.moveTo(bx, y + cell * 0.08); ctx.quadraticCurveTo(bx + kyv * 0.4, y - vys * 0.4, bx + kyv, y - vys); ctx.stroke()
+    }
+  }
+  ctx.lineCap = 'butt'
+
+  // 🌳 oblé koruny stromů – chomáče listí, které do sebe splývají
+  if (listi.length) {
+    const chomace = ({ i, x, y, s }) => {
+      const sc = s / cell
+      const cx = x + s / 2 + Math.sin(t / 1300 + i) * cell * 0.02; const cy = y + s / 2
+      const hsh = n => (((i * 7 + n) * 2654435761) >>> 0) / 4294967295
+      return [[0, 0, 0.6], [-0.3 + hsh(1) * 0.1, -0.22, 0.42], [0.28, -0.2 + hsh(2) * 0.1, 0.4], [0.06, 0.26, 0.42], [-0.26, 0.18, 0.34]]
+        .map(([dx, dy, rr]) => [cx + dx * cell * sc, cy + dy * cell * sc, rr * cell * sc])
+    }
+    const obrysy = listi.map(chomace)
+    // tmavý obrys celé koruny
+    for (let n = 0; n < listi.length; n++) {
+      ctx.fillStyle = listi[n].k.t === 'suche' ? '#4a2208' : '#123a10'
+      ctx.beginPath(); for (const [x, y, rr] of obrysy[n]) { ctx.moveTo(x + rr + cell * 0.05, y); ctx.arc(x, y, rr + cell * 0.05, 0, Math.PI * 2) } ctx.fill()
+    }
+    // listí s texturou
+    for (let n = 0; n < listi.length; n++) {
+      const { i, k } = listi[n]
+      const vzor = vzorListi(k.t, i)
+      ctx.fillStyle = vzor
+      ctx.beginPath(); for (const [x, y, rr] of obrysy[n]) { ctx.moveTo(x + rr, y); ctx.arc(x, y, rr, 0, Math.PI * 2) } ctx.fill()
+    }
+    // světlo shora zleva na každém chomáči
+    for (let n = 0; n < listi.length; n++) {
+      for (const [x, y, rr] of obrysy[n]) {
+        const g = ctx.createRadialGradient(x - rr * 0.35, y - rr * 0.4, rr * 0.1, x, y, rr)
+        g.addColorStop(0, 'rgba(255,255,200,.2)'); g.addColorStop(0.7, 'rgba(255,255,200,0)'); g.addColorStop(1, 'rgba(0,30,0,.08)')
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill()
+      }
+      const { k, x, y, s } = listi[n]
+      if (k.z) ctx.drawImage(praskliny((k.zDoba || 0) < 15 ? 0 : (k.zDoba || 0) < 30 ? 1 : 2), x, y, s, s)
+    }
+  }
+
+  // 🐜 mraveniště a 🧑‍🌾 strašák – kreslené, ne kostičkové
+  for (const { i, k, x, y, s } of vektory) {
+    ctx.save()
+    ctx.translate(x + s / 2, y + s)
+    if (k.t === 'mraveniste') P.mraveniste(ctx, s, { seed: i, t })
+    else P.strasak(ctx, s, { t })
+    ctx.restore()
+    if (k.z) ctx.drawImage(praskliny(1), x, y, s, s)
   }
 
   // padající kusy a žížaly
@@ -454,7 +565,7 @@ function kresli (t) {
       ctx.fillRect(p.x - s * 1.5, p.y - s / 2, s * 3, s)
     } else {
       ctx.fillStyle = p.barva
-      ctx.fillRect(p.x - p.vel / 2, p.y - p.vel / 2, p.vel, p.vel)
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.vel * (0.35 + 0.25 * a), 0, Math.PI * 2); ctx.fill()
     }
   }
   ctx.globalAlpha = 1
@@ -911,8 +1022,9 @@ function postavPaletu () {
     b.setAttribute('aria-label', k.nazev)
     b.title = k.nazev
     const ic = document.createElement('canvas')
-    ic.width = ic.height = 32
-    ic.getContext('2d').drawImage(textura(k.id), 0, 0)
+    ic.width = ic.height = 64
+    const ig = ic.getContext('2d')
+    if (k.id === 'mraveniste') { ig.translate(32, 58); P.mraveniste(ig, 34, { seed: 3 }) } else if (k.id === 'strasak') { ig.translate(32, 62); P.strasak(ig, 48, {}) } else { ig.imageSmoothingEnabled = false; ig.drawImage(textura(k.id), 0, 0, 64, 64) }
     b.append(ic)
     if (CENY[k.id]) {
       const c = document.createElement('span')

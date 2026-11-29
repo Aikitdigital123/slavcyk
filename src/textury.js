@@ -325,7 +325,21 @@ function strasak () {
   return { c, g }
 }
 
+function kmen (s) {
+  const K = ['#3b2414', '#5a3a20', '#77502e', '#94683e'].map(hex)
+  return obraz((x, y) => {
+    const ryha = vn(x * 3 % N, y * 0.5, 8, s)
+    let t = 0.3 + fbm(x, y, s) * 0.5
+    if (ryha > 0.62) t -= 0.35 // hluboké rýhy v kůře
+    else if (ryha < 0.3) t += 0.15
+    let c = rampa(K, t + (hash2(x, y, s) - 0.5) * 0.12)
+    if (x < 6 && vn(x, y, 8, s + 9) > 0.62) c = rampa(['#3f6b2a', '#5d8f3a'].map(hex), hash2(x, y, s)) // mech
+    return svetlost(c, 1.12 - x / N * 0.3)
+  })
+}
+
 const VYROBA = {
+  kmen,
   hlina, trava, kamen, cihla, drevo, pisek, strecha, zlato, cukr, mraveniste,
   listi: s => listi(s, false), suche: s => listi(s, true),
   sklo, lucerna, strasak
