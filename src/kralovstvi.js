@@ -196,7 +196,7 @@ const easeOutBack = p => { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 
 function bourkaTma (t) {
   if (!bourka) return 0
   const p = (t - bourka.start) / bourka.dur
-  return Math.max(0, Math.min(1, p / 0.15, (1 - p) / 0.2))
+  return Math.max(0, Math.min(1, p / 0.15, (1 - p) / 0.2)) * (bourka.dest ? 0.7 : 1)
 }
 
 function kresliMrak (x, y, s, barva) {
@@ -741,6 +741,7 @@ const TIP_OBDOBI = [
 function rady (t) {
   if (t < dalsiRada) return
   dalsiRada = t + 1000
+  hlidejCukr(t)
   const ob = obdobi()
   if (t > 2500) rada({ id: 'uvod', text: 'Ahoj Slavčyku! Já jsem mravenec Fanda 🐜. Polož kousek od mraveniště 🍬 cukr – my ho odneseme domů a ty dostaneš 🪙.', zvyrazni: 'cukr' })
   if (t > 4000) rada({ id: `obdobi-${rok()}-${ob}`, text: TIP_OBDOBI[ob][0], zvyrazni: TIP_OBDOBI[ob][1] })
@@ -752,7 +753,7 @@ function rady (t) {
   if (casSiti(t).length) rada({ id: 'sit', text: 'Křižák upředl síť 🕸️. Smeť ji 🧹 koštětem, ať nás nechytí.', zvyrazni: 'guma' })
   if (krtekVaruje()) rada({ id: 'krtek', text: 'Krtek hrabe k mraveništi! 🕳️ Příště dej mraveniště na kámen – tam se nedostane.', zvyrazni: 'kamen' })
   if (ptakVaruje()) rada({ id: 'zluna', text: 'Žluna nás loví! 🐦 Postav stříšku na sloupcích – pod střechou jsme v bezpečí.', zvyrazni: 'strecha' })
-  if (bourka && mrizka.some((k, i) => k?.t === 'cukr' && nadNicNeni(i))) rada({ id: 'dest-cukr', text: 'Prší a déšť rozpouští cukr! 🌧️ Postav nad cukr stříšku.', zvyrazni: 'strecha' })
+  if (bourka && mrizka.some((k, i) => k?.t === 'cukr' && nadNicNeni(i))) rada({ id: 'dest-cukr', text: 'Prší a déšť rozpouští cukr! 🌧️ Postav nad cukr stříšku – pod střechou se nerozpustí.', zvyrazni: 'strecha', opakovat: 150 })
   const sk = aktivniSkudce()
   const TIP_SKUDCE = {
     mys: ['Myšice jde krást cukr! 🐭 Dej cukr do domku s malými dvířky.', 'cukr'],
@@ -808,6 +809,7 @@ function ukazTitul () {
 }
 
 function novyDen () {
+  dalsiDest = 0
   vychoziSvet()
   padajici = []
   bourka = null
@@ -911,7 +913,14 @@ function aktualizuj (t, dt) {
       }
     }
     if (t - bourka.start > bourka.dur) {
+      const bylDest = bourka.dest
       bourka = null
+      if (bylDest) {
+        // přeháňka: bez odměny, jen případně duha
+        planujDest(t)
+        if (den.noc < 0.3 && Math.random() < 0.5) duhaDo = t + 15000
+        return
+      }
       const vsuchu = vSuchu(svet())
       if (pocetMravencu() > 0) {
         mince += vsuchu
@@ -928,12 +937,35 @@ function aktualizuj (t, dt) {
     dalsiBourka = t + 20000
     if (!dalsiMraz) dalsiMraz = t + 30000
     if (t > dalsiMraz && spustSkudceTyp('mraz', svet(), t)) dalsiMraz = t + (55000 + Math.random() * 20000) * (klidny() ? 1.6 : 1)
+  } else if (dalsiDest && t > dalsiDest) {
+    spustDest(t)
   } else if (t > dalsiBourka) {
     let postaveno = 0
     for (let i = 0; i < idx(ROWS - 2, 0); i++) if (mrizka[i]) postaveno++
     if (postaveno >= 10) spustBourku(t)
     else dalsiBourka = t + 10000
   }
+}
+
+// 🌧️ přeháňky: krátký déšť bez blesků – rozpouští cukr pod širým nebem.
+// Když venku leží hodně cukru, příroda se vyrovná a déšť přijde dřív.
+let dalsiDest = 0
+function planujDest (t) {
+  dalsiDest = t + (klidny() ? 60000 : 42000) * (0.8 + Math.random() * 0.5)
+}
+function cukruVenku () {
+  let n = 0
+  mrizka.forEach((k, i) => { if (k?.t === 'cukr' && nadNicNeni(i)) n++ })
+  return n
+}
+function spustDest (t) {
+  if (bourka) return
+  bourka = { start: t, dur: 12000, udery: [], dest: true }
+  zprava = { t, text: cukruVenku() ? '🌧️ Prší! Cukr pod širým nebem se rozpustí – schovej ho pod střechu.' : '🌧️ Přišla přeháňka.' }
+}
+function hlidejCukr (t) {
+  if (!dalsiDest) planujDest(t)
+  if (!bourka && obdobi() !== 3 && cukruVenku() >= 3 && dalsiDest - t > 15000) dalsiDest = t + 15000
 }
 
 function bleskNa (cx, cy) {
