@@ -225,10 +225,44 @@ function nacti () {
       })
       mince = Number(d.mince) || 0
       napovedaPryc = true
+      if (!d.mravenci) pridejMravence()
       return
     }
   } catch {}
   vychoziSvet()
+}
+
+// starší uložené světy dostanou mraveniště a cukr automaticky
+function pridejMravence () {
+  if (mrizka.some(k => k?.t === 'mraveniste')) return
+  // nejnižší volné místo na zemi, co nejblíž ke sloupci cil
+  const polozNaZem = (cil, t) => {
+    const mista = []
+    for (let c = 0; c < COLS; c++) {
+      let r = 0
+      while (r < ROWS - 1 && !mrizka[idx(r + 1, c)]) r++
+      if (r > 0 && !mrizka[idx(r, c)] && mrizka[idx(r + 1, c)]) mista.push([r, c])
+    }
+    mista.sort((a, b) => (b[0] - a[0]) || (Math.abs(a[1] - cil) - Math.abs(b[1] - cil)))
+    if (mista.length) mrizka[idx(mista[0][0], mista[0][1])] = { t, z: false }
+  }
+  polozNaZem(5, 'mraveniste')
+  // cukr na stejnou rovinu vedle mraveniště, ať k němu mravenci dojdou
+  const i = mrizka.findIndex(k => k?.t === 'mraveniste')
+  if (i >= 0) {
+    const ra = Math.floor(i / COLS); const ca = i % COLS
+    for (const d of [3, -3, 2, -2, 4, -4]) {
+      const c = ca + d
+      if (c < 0 || c >= COLS) continue
+      let ok = true
+      for (let x = Math.min(ca, c); x <= Math.max(ca, c); x++) {
+        if (x === ca) continue
+        if (mrizka[idx(ra, x)] || !mrizka[idx(ra + 1, x)]) { ok = false; break }
+      }
+      if (ok) { mrizka[idx(ra, c)] = { t: 'cukr', z: false }; break }
+    }
+  }
+  uloz()
 }
 
 let casUlozeni = null
@@ -238,7 +272,8 @@ function uloz () {
     try {
       localStorage.setItem(KLIC, JSON.stringify({
         m: mrizka.map(k => k ? k.t + (k.z ? '!' : '') : 0),
-        mince
+        mince,
+        mravenci: true
       }))
     } catch {}
   }, 300)
