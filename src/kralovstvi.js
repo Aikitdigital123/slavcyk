@@ -35,11 +35,22 @@ const KOSTKY = [
 ]
 const PODLE_ID = Object.fromEntries([...KOSTKY, { id: 'suche', nazev: 'Suché listí', barva: '#cf7a22', ton: 380 }].map(k => [k.id, k]))
 // speciální věci se kupují za zlaťáky; cukr a mraveniště jsou zdarma, když žádné nemáš
-const CENY = { cukr: 1, lucerna: 1, strasak: 2, mraveniste: 5 }
+const CENY = { cukr: 4, lucerna: 3, strasak: 4, mraveniste: 15 }
 function cena (typ) {
-  const c = CENY[typ] || 0
-  if ((typ === 'cukr' || typ === 'mraveniste') && !mrizka.some(k => k?.t === typ)) return 0
-  return c
+  const pocet = mrizka.filter(k => k?.t === typ).length
+  // mraveniště: první zdarma, každé další o 10 🪙 dráž
+  if (typ === 'mraveniste') return pocet === 0 ? 0 : CENY.mraveniste + 10 * (pocet - 1)
+  // cukr: zdarma jen když žádný není a není na něj – aby se hra nezasekla
+  if (typ === 'cukr' && pocet === 0 && mince < CENY.cukr) return 0
+  return CENY[typ] || 0
+}
+// ceny v paletě podle toho, co už stojí
+function obnovCeny () {
+  for (const el of document.querySelectorAll('.slot .cena')) {
+    const c = cena(el.closest('.slot').dataset.id)
+    el.textContent = c
+    el.hidden = c === 0
+  }
 }
 const VYLEPSITELNE = new Set(['drevo', 'kamen', 'cihla', 'sklo', 'strecha', 'lucerna'])
 const NASTROJE = [
@@ -679,8 +690,8 @@ function svet () {
   return {
     mrizka, COLS, ROWS, cell, ox, oy,
     bourka: !!bourka && bourkaTma(performance.now()) > 0.3,
-    odmena: (fx, fy, text) => {
-      mince++
+    odmena: (fx, fy, text, bezMince = false) => {
+      if (!bezMince) mince++
       if (text) textCastice(ox + fx * cell, oy + fy * cell, text)
       if (text && text.includes('🍬')) ukol('cukr')
       zvuk('mince')
@@ -759,7 +770,7 @@ function rady (t) {
     if (!dalsiPovoden) dalsiPovoden = t + 40000
     if (t > dalsiPovoden && spustSkudceTyp('povoden', svet(), t)) dalsiPovoden = t + 70000 * (klidny() ? 1.3 : 1)
   }
-  if (ob === 3 && pocetMravencu() > 0 && !mrizka.some(k => k?.t === 'lucerna')) rada({ id: 'zima-lucerna', text: 'Brr, je zima! Bez 🏮 lucerny pod střechou zmrzneme. Lucerna stojí 1 🪙.', zvyrazni: 'lucerna', opakovat: 75 })
+  if (ob === 3 && pocetMravencu() > 0 && !mrizka.some(k => k?.t === 'lucerna')) rada({ id: 'zima-lucerna', text: 'Brr, je zima! Bez 🏮 lucerny pod střechou zmrzneme. Lucerna stojí 3 🪙.', zvyrazni: 'lucerna', opakovat: 75 })
   bezCukru = mrizka.some(k => k?.t === 'cukr') ? 0 : bezCukru + 1
   if (bezCukru > 20 && pocetMravencu() > 0) rada({ id: 'bez-cukru', text: 'Došel nám cukr! Polož nový 🍬 kousek od mraveniště.', zvyrazni: 'cukr', opakovat: 120 })
   if (mrizka.some(k => k?.z && !k.p)) rada({ id: 'prasklina', text: 'Některá kostka praskla 🔨. Vyber kladivo a ťukni na ni – opravíš ji a dostaneš 🪙. Neopravená se časem rozpadne.', zvyrazni: 'kladivo' })
@@ -1237,6 +1248,7 @@ function kresliPady () {
 let posledniMince = null
 function zmena () {
   stabilitaSpinava = true
+  obnovCeny()
   if (posledniMince !== null && mince > posledniMince) {
     minceEl.classList.remove('puls'); void minceEl.offsetWidth; minceEl.classList.add('puls')
   }

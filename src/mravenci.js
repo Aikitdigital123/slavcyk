@@ -13,7 +13,8 @@ let dalsiPtak = 0
 const casLihnuti = new Map() // index mraveniště -> čas posledního mravence
 const doneseno = new Map() // index mraveniště -> donesené kousky
 const zasoby = new Map() // index mraveniště -> zásoba cukru na líhnutí
-let hlad = 0 // jak dlouho není ve světě cukr
+let hlad = 0
+let donesenoCelkem = 0 // jak dlouho není ve světě cukr
 
 // mraveniště spadlo jinam – mravenci se stěhují s ním
 export function presunDomov (stary, novy) {
@@ -127,7 +128,10 @@ function dorazil (S, m) {
     m.ceka = 1.2
     doneseno.set(m.domov, (doneseno.get(m.domov) || 0) + 1)
     zasoby.set(m.domov, (zasoby.get(m.domov) || 0) + 1)
-    S.odmena(m.c + 0.5, m.r, '+1 🪙 🍬')
+    // zlaťák jen za každý druhý donesený kousek – cukr se vyplatí chránit, ne rozhazovat
+    donesenoCelkem++
+    const placeno = donesenoCelkem % 2 === 0
+    S.odmena(m.c + 0.5, m.r, placeno ? '+1 🪙 🍬' : '🍬', !placeno)
     return
   }
   if (!m.nese) {
