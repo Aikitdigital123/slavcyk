@@ -441,3 +441,20 @@ body.rezim-hra .panel { display: none; }
   pointer-events: none;
 }
 .slot.prazdne canvas { filter: grayscale(.8) opacity(.5); }
+
+/* šipky pro posouvání širokého světa */
+.sipka {
+  position: absolute; z-index: 6;
+  top: 50%; transform: translateY(-50%);
+  width: 46px; height: 76px;
+  border: 0; border-radius: 16px;
+  background: rgba(15, 30, 60, .38); color: #fff;
+  font-size: 24px; cursor: pointer;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  touch-action: none;
+}
+.sipka:active { background: rgba(15, 30, 60, .6); }
+#vlevo { left: calc(env(safe-area-inset-left) + 6px); }
+#vpravo { right: calc(env(safe-area-inset-right) + 6px); }
+.sipka.skryt { opacity: 0; pointer-events: none; }
+@media (max-height: 500px) { .sipka { width: 38px; height: 60px; font-size: 20px; } }

@@ -63,7 +63,7 @@ export const zaznam = id => ZAZNAMY.find(z => z.id === id)
 export function objev (id) {
   if (stav.objevy[id] || !zaznam(id)) return null
   stav.objevy[id] = Date.now()
-  if (pocetObjevu() % 5 === 0) stav.zlato = zlato() + 1 // každých 5 objevů = zlatá kostka
+  if (pocetObjevu() === 10 || pocetObjevu() === ZAZNAMY.length) stav.zlato = zlato() + 1 // zlatá kostka za 10 objevů a za celý atlas
   uloz()
   return zaznam(id)
 }
@@ -75,7 +75,7 @@ function zkusDokoncit () {
   stav.uroven = (stav.uroven + 1) % UROVNE.length
   stav.pocty = {}
   stav.bonus += 3
-  stav.zlato = zlato() + 2 // splněná úroveň = 2 zlaté kostky
+  if ((bylo + 1) % 2 === 0) stav.zlato = zlato() + 1 // zlatá kostka jen za sudou úroveň
   let titul = false
   if (bylo === UROVNE.length - 1) { titul = !stav.titul; stav.titul = true; stav.rok++ }
   uloz()

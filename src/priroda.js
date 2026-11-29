@@ -29,6 +29,7 @@ export const zizalaAktivni = () => !!zizala
 export function smazPrirodu () { stromy = []; dalsiStrom = 0; diry.clear(); zizala = null; dalsiZizala = 0 }
 export function ulozPrirodu () { return { stromy } }
 export function nactiPrirodu (d) { stromy = Array.isArray(d?.stromy) ? d.stromy : [] }
+export function posunStromy (o) { for (const s of stromy) s.c += o }
 export function novyStrom (c, faze = 'dospely') { stromy.push({ c, faze, cas: 0 }) }
 
 // ---------- každou sekundu ----------

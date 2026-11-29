@@ -9,6 +9,7 @@ let dalsi = 0
 
 export function smazKrtka () { krtek = null; dalsi = 0 }
 export const krtekVaruje = () => !!krtek && krtek.faze === 'jde'
+export const krtekPoloha = () => (krtek && krtek.faze === 'jde') ? krtek.ca + 0.5 : null
 
 export function aktualizujKrtka (S, t, dt) {
   if (!dalsi) dalsi = t + (klidny() ? 120000 : 45000)
@@ -20,7 +21,8 @@ export function aktualizujKrtka (S, t, dt) {
     const cilI = hnizda[Math.floor(Math.random() * hnizda.length)]
     const ra = Math.floor(cilI / S.COLS); const ca = cilI % S.COLS
     // přichází ze vzdálenější strany, ať je čas mraveniště ochránit
-    const start = ca < S.COLS / 2 ? S.COLS + 1 : -2
+    // přichází z dálky, ale ne z druhého konce velkého světa
+    const start = Math.max(-2, Math.min(S.COLS + 1, ca + (ca < S.COLS / 2 ? 12 : -12)))
     krtek = { faze: 'jde', cilI, ra, ca, rk: Math.min(S.ROWS - 1, ra + 1), x: start, smer: Math.sign(ca + 0.5 - start), t0: t, dalsiPrach: 0 }
     S.zvuk('krtek')
     return

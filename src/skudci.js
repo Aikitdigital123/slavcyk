@@ -91,6 +91,17 @@ export function smazSkudce () {
   for (const m of vsichniMravenci()) m.zmrzly = false
 }
 export const aktivniSkudce = () => akce?.typ || null
+let sirka = 16
+// kde škůdce zrovna je (sloupec) – pro šipku na kraji obrazovky
+export function skudcePoloha () {
+  if (akce) {
+    if (akce.w) return akce.w.x
+    if (akce.typ === 'datel') return akce.x
+    if (akce.i !== undefined) return (akce.i % sirka) + 0.5
+  }
+  for (const i of ohne.keys()) return (i % sirka) + 0.5
+  return null
+}
 export const jeSit = i => site.has(i)
 export const jeVoda = i => !!voda && voda.uroven > 0.5 && voda.bunky.has(i)
 export const hori = i => ohne.has(i)
@@ -140,6 +151,7 @@ export function spustSkudce (typ, S, t) {
 }
 
 export function aktualizujSkudce (S, t, dt) {
+  sirka = S.COLS
   if (!dalsi) dalsi = t + (klidny() ? 90000 : 25000)
   // pavučiny zmizí, když se do buňky postaví kostka
   for (const [i, vznik] of site) {
@@ -381,7 +393,9 @@ const AKCE = {
       const kCukru = (r, c) => blok(S, r, c - 1)?.t === 'cukr' || blok(S, r, c + 1)?.t === 'cukr' || blok(S, r + 1, c)?.t === 'cukr'
       const strany = [true, false].sort(() => Math.random() - 0.5)
       const dobra = strany.find(z => { const w = novyChodec(S, z); return w && prvniKrok(S, w.r, w.c, kCukru, (r, c) => !pevna(S, r - 1, c)) })
-      a.w = novyChodec(S, dobra ?? strany[0])
+      // když k cukru nevede žádná cesta, myšice vůbec nepřijde (žádný zlaťák zadarmo)
+      if (dobra === undefined) return false
+      a.w = novyChodec(S, dobra)
       if (!a.w) return false
       S.zvuk('pisk')
     },
@@ -709,7 +723,7 @@ const AKCE = {
       if (d > 10) {
         for (const m of vsichniMravenci()) m.zmrzly = false
         if (a.zima) S.zprava('🥶 Mravenci zmrzli! Dej jim do domu lucernu.')
-        else if (a.teplo > 0) { S.zprava(`🔥 Mravenci v teple! +${a.teplo} 🪙`); for (let n = 0; n < a.teplo; n++) S.odmena(S.COLS / 2, 2, '') }
+        else if (a.teplo > 0) { const odm = Math.ceil(a.teplo / 3); S.zprava(`🔥 Mravenci v teple! +${odm} 🪙`); for (let n = 0; n < odm; n++) S.odmena(S.COLS / 2, 2, '') }
         else S.zprava('❄️ Mráz přešel. Kde nejsou mravenci, nemá kdo zmrznout.')
         return true
       }

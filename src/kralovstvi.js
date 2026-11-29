@@ -7,13 +7,15 @@ import { nastavDen, denniCas, kresliKrajinu, aktualizujObdobi, kresliObdobi, kre
 import { klidny, pomaleji, uroven, bleskNe, dilnaVidena } from './nastaveni.js'
 import { rada, nastavKresleniFandy, otevriDilnu } from './napoveda.js'
 import { urovenIdx, nastavStav, zlato, zmenZlato, rok, objev, udalost, obdobi, aktualniUkol, otevriAtlas, hvezdy, maTitul } from './atlas.js'
-import { zizalaAktivni, aktualizujPrirodu, kresliPrirodu, dohnatCas, smazPrirodu, ulozPrirodu, nactiPrirodu, novyStrom } from './priroda.js'
+import { posunStromy, zizalaAktivni, aktualizujPrirodu, kresliPrirodu, dohnatCas, smazPrirodu, ulozPrirodu, nactiPrirodu, novyStrom } from './priroda.js'
 import { zvuk, prostredi, nastavNaladu, nastavAktivni, prepniRezim, ikonaZvuku } from './zvuky.js'
-import { aktivniSkudce, spustSkudce as spustSkudceTyp, aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, roztrhniSit, casSiti, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
-import { aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
-import { vsichniMravenci, presunDomov, aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
+import { skudcePoloha, aktivniSkudce, spustSkudce as spustSkudceTyp, aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, roztrhniSit, casSiti, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
+import { krtekPoloha, aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
+import { ptakPoloha, vsichniMravenci, presunDomov, aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
 
-const COLS = 16
+const COLS = 40 // široký svět – posouvá se
+const STARE_COLS = 16 // starší uložení měla jen 16 sloupců
+const POSUN = 12 // starý svět se vloží doprostřed nového
 const ROWS = 12
 const KLIC = 'slavcyk-kralovstvi-v1'
 
@@ -86,16 +88,19 @@ function vychoziSvet () {
   mrizka = new Array(ROWS * COLS).fill(null)
   const dej = (r, c, t) => { mrizka[idx(r, c)] = { t, z: false, p: true } }
   smazPrirodu()
-  novyStrom(2)
   for (let c = 0; c < COLS; c++) { dej(ROWS - 1, c, 'hlina'); dej(ROWS - 2, c, 'trava') }
-  // stromek
-  dej(ROWS - 3, 2, 'drevo'); dej(ROWS - 4, 2, 'drevo')
-  for (const c of [1, 2, 3]) { dej(ROWS - 5, c, 'listi'); dej(ROWS - 6, c, 'listi') }
-  dej(ROWS - 7, 2, 'listi')
+  // stromy
+  for (const sc of [POSUN + 2, 33]) {
+    novyStrom(sc)
+    dej(ROWS - 3, sc, 'drevo'); dej(ROWS - 4, sc, 'drevo')
+    for (const c of [sc - 1, sc, sc + 1]) { dej(ROWS - 5, c, 'listi'); dej(ROWS - 6, c, 'listi') }
+    dej(ROWS - 7, sc, 'listi')
+  }
   // kamínky
-  dej(ROWS - 3, 12, 'kamen'); dej(ROWS - 3, 13, 'kamen'); dej(ROWS - 4, 13, 'kamen')
-  dej(ROWS - 3, 5, 'mraveniste')
-  mrizka[idx(ROWS - 3, 9)] = { t: 'cukr', z: false }
+  dej(ROWS - 3, POSUN + 12, 'kamen'); dej(ROWS - 3, POSUN + 13, 'kamen'); dej(ROWS - 4, POSUN + 13, 'kamen')
+  dej(ROWS - 3, 5, 'kamen'); dej(ROWS - 3, 6, 'kamen')
+  dej(ROWS - 3, POSUN + 5, 'mraveniste')
+  mrizka[idx(ROWS - 3, POSUN + 9)] = { t: 'cukr', z: false }
   mince = 10
 }
 
@@ -104,6 +109,14 @@ function nacti () {
     const d = JSON.parse(localStorage.getItem(KLIC))
     const stary = !d?.cas || Date.now() - d.cas > NECINNOST
     if (stary && d) novyDenZprava = true
+    if (d && !stary && Array.isArray(d.m) && d.m.length === ROWS * STARE_COLS) {
+      // starý úzký svět → doprostřed širokého, po stranách přírodní louka
+      const m = new Array(ROWS * COLS).fill(0)
+      for (let c = 0; c < COLS; c++) { m[(ROWS - 1) * COLS + c] = 'hlina~'; m[(ROWS - 2) * COLS + c] = 'trava~' }
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < STARE_COLS; c++) m[r * COLS + c + POSUN] = d.m[r * STARE_COLS + c]
+      d.m = m
+      nactiPrirodu(d.priroda); posunStromy(POSUN); d.priroda = undefined
+    }
     if (d && !stary && Array.isArray(d.m) && d.m.length === ROWS * COLS) {
       mrizka = d.m.map(v => {
         if (!v) return null
@@ -111,7 +124,7 @@ function nacti () {
         while (t.endsWith('!') || t.endsWith('~')) { if (t.endsWith('!')) z = true; else p = true; t = t.slice(0, -1) }
         return PODLE_ID[t] ? { t, z, p } : null
       })
-      nactiPrirodu(d.priroda)
+      if (d.priroda) nactiPrirodu(d.priroda)
       dohnatCas({ mrizka, ROWS, COLS }, Date.now() - d.cas)
       mince = Number(d.mince) || 0
       napovedaPryc = true
@@ -177,6 +190,34 @@ let canvas, ctx, paletaEl, minceEl
 let w = 0, h = 0, cell = 32, ox = 0, oy = 0
 let mraky = [], ptaci = []
 
+// ---------- 🗺️ Kamera: svět je širší než obrazovka ----------
+let kamera = null
+let cilKamera = 0
+function mezeKamery (k) {
+  const max = COLS * cell - w
+  return max <= 0 ? max / 2 : Math.max(0, Math.min(max, k))
+}
+function nastavKameru (k, hned = false) {
+  cilKamera = mezeKamery(k)
+  if (hned || kamera === null) kamera = cilKamera
+  ox = Math.round(-kamera)
+}
+function centrujNaMraveniste (hned = false) {
+  const i = mrizka.findIndex(k => k?.t === 'mraveniste')
+  const c = i >= 0 ? (i % COLS) + 0.5 : COLS / 2
+  nastavKameru(c * cell - w / 2, hned)
+}
+function pohniKamerou (dt) {
+  if (kamera === null) return
+  cilKamera = mezeKamery(cilKamera)
+  kamera += (cilKamera - kamera) * Math.min(1, dt * 8)
+  if (Math.abs(cilKamera - kamera) < 0.5) kamera = cilKamera
+  ox = Math.round(-kamera)
+  const max = COLS * cell - w
+  document.getElementById('vlevo')?.classList.toggle('skryt', kamera <= 1 || max <= 0)
+  document.getElementById('vpravo')?.classList.toggle('skryt', kamera >= max - 1 || max <= 0)
+}
+
 function prizpusob () {
   const dpr = window.devicePixelRatio || 1
   w = window.innerWidth
@@ -186,9 +227,11 @@ function prizpusob () {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   const nahore = document.querySelector('.hra-horni').getBoundingClientRect().bottom + 10
   const dole = paletaEl.getBoundingClientRect().top - 10
-  cell = Math.max(12, Math.floor(Math.min(w / COLS, (dole - nahore) / ROWS)))
-  ox = Math.round((w - cell * COLS) / 2)
+  const stred = kamera === null ? null : (kamera + w / 2) / cell // sloupec uprostřed obrazovky
+  cell = Math.max(12, Math.floor(Math.min(w / 10, (dole - nahore) / ROWS)))
   oy = Math.round(dole - cell * ROWS)
+  if (stred === null) centrujNaMraveniste(true)
+  else nastavKameru(stred * cell - w / 2, true)
   if (!mraky.length) {
     for (let i = 0; i < 5; i++) mraky.push({ x: Math.random() * w, y: 0.12 + Math.random() * 0.18, s: 0.6 + Math.random() * 0.7, v: 6 + Math.random() * 14 })
     for (let i = 0; i < 3; i++) ptaci.push({ x: Math.random() * w, y: 0.15 + Math.random() * 0.12, v: 30 + Math.random() * 25, f: Math.random() * 6 })
@@ -631,6 +674,26 @@ function kresli (t) {
   kresliPtaka(ctx, svet(), t)
   kresliKrtka(ctx, svet(), t)
 
+  // ⚠️ šipky k nebezpečí mimo obrazovku
+  indikatory = []
+  const hrozby = [[ptakPoloha(), '🐦'], [krtekPoloha(), '🕳️'], [skudcePoloha(), { mys: '🐭', datel: '🐦', slimak: '🐌', pavouk: '🕷️', termiti: '🪲' }[aktivniSkudce()] || '🔥']]
+  for (const [sl, ikona] of hrozby) {
+    if (sl === null || sl === undefined) continue
+    const x = ox + sl * cell
+    if (x > -cell * 0.3 && x < w + cell * 0.3) continue
+    const vlevo = x < 0
+    const ix = vlevo ? 34 : w - 34; const iy = h * 0.42 + indikatory.length * 64
+    const puls = 1 + 0.08 * Math.sin(t / 150)
+    ctx.save(); ctx.translate(ix, iy); ctx.scale(puls, puls)
+    ctx.fillStyle = 'rgba(229,57,53,.9)'
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(vlevo ? -34 : 34, 0); ctx.lineTo(vlevo ? -20 : 20, -12); ctx.lineTo(vlevo ? -20 : 20, 12); ctx.closePath(); ctx.fill()
+    ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText(ikona, 0, 2)
+    ctx.restore()
+    indikatory.push({ x: ix, y: iy, sl })
+  }
+
   // velká zpráva uprostřed
   let hlaska = null
   if (zprava && t - zprava.t < 3500) hlaska = zprava.text
@@ -761,6 +824,7 @@ function rady (t) {
   hlidejCukr(t)
   const ob = obdobi()
   if (t > 2500) rada({ id: 'uvod', text: 'Ahoj Slavčyku! Já jsem mravenec Fanda 🐜. Polož kousek od mraveniště 🍬 cukr – my ho odneseme domů a ty dostaneš 🪙.', zvyrazni: 'cukr' })
+  if (t > 9000) rada({ id: 'posouvani', text: 'Svět je teď větší! 🗺️ Posouvej ho šipkami ◀ ▶ na krajích nebo dvěma prsty. Když se něco děje mimo obrazovku, ukáže se červená šipka.' })
   const ui = urovenIdx()
   if (t > 4000) rada({ id: `uroven-${rok()}-${ui}`, text: TIP_UROVNE[ui][0], zvyrazni: TIP_UROVNE[ui][1] })
   // stavový úkol: kolik je mravenců
@@ -810,9 +874,9 @@ function objevit (id) {
   objeveno.add(id)
   const z = objev(id)
   if (!z) return
-  mince += 3
+  mince += 2
   obnovZlato()
-  zprava = { t: performance.now(), text: `📖 Nová kartička: ${z.nazev}! +⭐ +3 🪙` }
+  zprava = { t: performance.now(), text: `📖 Nová kartička: ${z.nazev}! +⭐ +2 🪙` }
   zvuk('objev')
   const b = document.getElementById('atlasBtn')
   if (b) { b.classList.remove('puls'); void b.offsetWidth; b.classList.add('puls') }
@@ -829,7 +893,7 @@ function zpracujUroven (zmenaUrovne) {
   obnovZlato()
   if (!zmenaUrovne) return
   const { bylo, cislo, nove, noveCislo, titul } = zmenaUrovne
-  zprava = { t: performance.now(), text: titul ? `🎉 ${bylo.ikona} ${bylo.nazev} splněno! Celý rok je za tebou! 🏅` : `🎉 Úroveň ${cislo} splněna! Další: ${nove.ikona} ${nove.nazev} (${noveCislo}/8). +3 ⭐ +2 🥇` }
+  zprava = { t: performance.now(), text: titul ? `🎉 ${bylo.ikona} ${bylo.nazev} splněno! Celý rok je za tebou! 🏅` : `🎉 Úroveň ${cislo} splněna! Další: ${nove.ikona} ${nove.nazev} (${noveCislo}/8). +3 ⭐${cislo % 2 === 0 ? ' +1 🥇' : ''}` }
   zvuk('uspech')
   for (let n = 0; n < 4; n++) setTimeout(() => jiskry(w * (0.2 + Math.random() * 0.6), h * 0.3), n * 200)
   if (titul) setTimeout(ukazTitul, 2500)
@@ -849,6 +913,7 @@ function ukazTitul () {
   zvuk('uspech')
 }
 
+let drziSipku = 0
 function novyDen () {
   dalsiDest = 0
   vychoziSvet()
@@ -860,12 +925,15 @@ function novyDen () {
   napovedaPryc = false
   posledniDotyk = Date.now()
   zprava = { t: performance.now(), text: '🌿 Příroda vrátila království do původního stavu.' }
+  centrujNaMraveniste()
   zmena()
 }
 
 // ---------- Aktualizace ----------
 function aktualizuj (t, dt) {
   if (Date.now() - posledniDotyk > NECINNOST) novyDen()
+  if (drziSipku) nastavKameru(cilKamera + drziSipku * cell * 12 * dt)
+  pohniKamerou(dt)
   aktualizujPady(t, dt)
   rady(t)
   aktualizujObdobi(dt, { w, h, obdobi: obdobi(), noc: den.noc })
@@ -965,8 +1033,8 @@ function aktualizuj (t, dt) {
       }
       const vsuchu = vSuchu(svet())
       if (pocetMravencu() > 0) {
-        mince += vsuchu
-        zprava = { t, text: vsuchu ? `🏠 ${vsuchu} 🐜 v suchu! +${vsuchu} 🪙` : '💧 Mravenci zmokli – postav jim střechu!' }
+        mince += Math.ceil(vsuchu / 3)
+        zprava = { t, text: vsuchu ? `🏠 ${vsuchu} 🐜 v suchu! +${Math.ceil(vsuchu / 3)} 🪙` : '💧 Mravenci zmokli – postav jim střechu!' }
         if (vsuchu) { zvuk('opravit'); jiskry(w / 2, oy + cell * 2) }
         zmena()
       }
@@ -1055,6 +1123,7 @@ function textCastice (x, y, text) {
 }
 
 // ---------- Ovládání ----------
+let posledniPolozeni = null
 let tah = false
 let posledniBunka = -1
 
@@ -1118,6 +1187,7 @@ function akce (e) {
     }
     if (kolik) { mince -= kolik; textCastice(cx, cy - cell * 0.5, `−${kolik} 🪙`) }
     mrizka[i] = { t: vybrano, z: false }
+    posledniPolozeni = { i, t: vybrano, cena: kolik, cas: Date.now() }
     if (vybrano === 'cukr') mrizka[i].hp = 10
     polozeno.set(i, performance.now())
     prach(cx, cy + cell / 2, PODLE_ID[vybrano].barva, 6)
@@ -1245,6 +1315,7 @@ function kresliPady () {
   }
 }
 
+let indikatory = []
 let posledniMince = null
 function zmena () {
   stabilitaSpinava = true
@@ -1351,17 +1422,55 @@ function priprav () {
   zmena()
 
   paletaEl.addEventListener('pointerdown', () => { posledniDotyk = Date.now() })
+  const prsty = new Map()
+  let posun = null
+  const prumerX = () => { let s = 0; for (const x of prsty.values()) s += x; return s / prsty.size }
   canvas.addEventListener('pointerdown', e => {
     posledniDotyk = Date.now()
     try { canvas.setPointerCapture(e.pointerId) } catch {}
+    prsty.set(e.pointerId, e.clientX)
+    // ťuknutí na červenou šipku nebezpečí → přesun tam
+    const ind = indikatory.find(d => Math.hypot(d.x - e.clientX, d.y - e.clientY) < 36)
+    if (ind && prsty.size === 1) { nastavKameru(ind.sl * cell - w / 2); zvuk('klik'); return }
+    if (prsty.size >= 2) {
+      // dva prsty = posouvání; co položil první prst před chvilkou, se vrátí
+      if (posledniPolozeni && Date.now() - posledniPolozeni.cas < 350 && mrizka[posledniPolozeni.i]?.t === posledniPolozeni.t) {
+        mrizka[posledniPolozeni.i] = null
+        mince += posledniPolozeni.cena
+        if (posledniPolozeni.t === 'zlato') { zmenZlato(1); obnovZlato() }
+        zmena()
+      }
+      posledniPolozeni = null
+      tah = false
+      posun = { x: prumerX(), k: cilKamera }
+      return
+    }
     tah = true
     posledniBunka = -1
     akce(e)
   })
-  canvas.addEventListener('pointermove', e => { if (tah) akce(e) })
-  const konec = () => { tah = false; posledniBunka = -1 }
+  canvas.addEventListener('pointermove', e => {
+    if (prsty.has(e.pointerId)) prsty.set(e.pointerId, e.clientX)
+    if (posun) { nastavKameru(posun.k - (prumerX() - posun.x), true); return }
+    if (tah) akce(e)
+  })
+  const konec = e => {
+    prsty.delete(e.pointerId)
+    if (prsty.size < 2) posun = null
+    if (prsty.size === 0) { tah = false; posledniBunka = -1 }
+  }
   canvas.addEventListener('pointerup', konec)
   canvas.addEventListener('pointercancel', konec)
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault()
+    nastavKameru(cilKamera + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY), true)
+  }, { passive: false })
+  // šipky ◀ ▶ – držením se svět posouvá
+  for (const [id, smer] of [['vlevo', -1], ['vpravo', 1]]) {
+    const b = document.getElementById(id)
+    b.addEventListener('pointerdown', e => { e.preventDefault(); drziSipku = smer; posledniDotyk = Date.now(); nastavKameru(cilKamera + smer * cell * 2) })
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { drziSipku = 0 })
+  }
 
   document.getElementById('bourka').addEventListener('click', () => spustBourku(performance.now()))
   const btnZvuk = document.getElementById('zvuk')
@@ -1412,6 +1521,8 @@ function priprav () {
 window.__skudce = typ => spustSkudce(typ, svet(), performance.now())
 window.__svet = () => mrizka
 window.__postavy = P
+window.__indikatory = () => indikatory
+window.__kamera = () => kamera
 window.__den = f => nastavDen(performance.now(), f)
 window.__novyStrom = c => novyStrom(c, 'roste')
 window.__site = () => casSiti(performance.now())

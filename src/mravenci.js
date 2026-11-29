@@ -233,6 +233,8 @@ export function aktualizujMravence (S, t, dt) {
 
 // ---------- Dravý pták ----------
 export const ptakVaruje = () => !!ptak && ptak.faze === 'varovani'
+// kde je žluna (sloupec) – pro šipku na kraji obrazovky
+export const ptakPoloha = () => (ptak && ptak.faze !== 'odlet') ? (ptak.cil ? ptak.cil.x : ptak.x) : null
 
 // víc mravenců = častější pták (rovnováha)
 function pristiPtak (t) {
