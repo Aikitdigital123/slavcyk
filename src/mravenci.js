@@ -246,7 +246,7 @@ export function aktualizujPtaka (S, t, dt) {
     if (!venku.length) { dalsiPtak = t + 5000; return }
     // velká kolonie láká dravce, který loví dvakrát
     ptak = { faze: 'varovani', t0: t, x: -2, y: 1, cil: null, zbyva: mravenci.length >= 10 ? 2 : 1 }
-    S.zvuk('krik')
+    S.zvuk('zluna')
     return
   }
   const d = (t - ptak.t0) / 1000
@@ -264,7 +264,7 @@ export function aktualizujPtaka (S, t, dt) {
       }
       ptak.cil = venku[Math.floor(Math.random() * venku.length)]
       ptak.faze = 'utok'; ptak.t0 = t
-      S.zvuk('krik')
+      S.zvuk('zluna')
     }
   } else if (ptak.faze === 'utok') {
     const m = ptak.cil
@@ -277,7 +277,7 @@ export function aktualizujPtaka (S, t, dt) {
       if (mravenci.includes(m) && !m.doma && !kryta(S, m.r, m.c)) {
         mravenci = mravenci.filter(x => x !== m)
         ptak.nese = true
-        S.zprava('😢 Pták chytil mravence! Postav mu úkryt.')
+        S.zprava('😢 Žluna chytila mravence! Postav mu úkryt.')
         S.zvuk('smutek')
       } else {
         S.zprava('🛡️ Mravenec se schoval! +1 🪙')

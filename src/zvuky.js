@@ -152,6 +152,7 @@ export function zvuk (co, typ) {
       ton({ f: 1600, f2: 950, dur: 0.45, typ: 'sawtooth', vol: 0.07, vib: 60, vibF: 28, filtr: { typ: 'bandpass', f: 2200, q: 2 }, rev: 0.35 })
       ton({ f: 1500, f2: 850, dur: 0.4, typ: 'sawtooth', vol: 0.06, za: 0.35, vib: 60, vibF: 28, filtr: { typ: 'bandpass', f: 2000, q: 2 }, rev: 0.35 })
       break
+    case 'zluna': for (let n = 0; n < 9; n++) ton({ f: 1900 - n * 70, f2: 1700 - n * 70, dur: 0.07, typ: 'triangle', vol: 0.07, za: n * 0.11, rev: 0.35 }); break
     case 'pisk':
       for (let n = 0; n < 3; n++) ton({ f: r(2700), f2: r(3300), dur: 0.07, vol: 0.06, za: n * 0.1, vib: 150, vibF: 40 })
       break

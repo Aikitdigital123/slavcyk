@@ -578,7 +578,7 @@ function kresli (t) {
   // velká zpráva uprostřed
   let hlaska = null
   if (zprava && t - zprava.t < 3500) hlaska = zprava.text
-  else if (ptakVaruje()) hlaska = '🦅 Pozor, pták! Schovej mravence!'
+  else if (ptakVaruje()) hlaska = '🐦 Pozor, žluna! Schovej mravence!'
   else if (skudceVarovani()) hlaska = skudceVarovani()
   else if (krtekVaruje()) hlaska = '🕳️ Pozor, krtek! Dej mraveniště na kámen!'
   else if (bourka && pocetMravencu() > 0) hlaska = '🐜 Mravenci hledají střechu!'
@@ -648,7 +648,7 @@ function svet () {
     zprava: text => {
       zprava = { t: performance.now(), text }
       if (/^🛡️|^🔨|^🔥 Mravenci v teple|^🌧️/u.test(text)) zvuk('uspech')
-      else if (/^😢|^🐭 Myš ukradla|^🕳️ Krtek rozhrabal|^🐛 Termiti snědli|^🐦 Datel ničil|^🌊 Voda vzala|^🥶/u.test(text)) zvuk('neuspech')
+      else if (/^😢|^🐭 Myšice ukradla|^🕳️ Krtek rozhrabal|^🪲 Kůrovec sežral|^🐦 Strakapoud ničil|^🌊 Voda vzala|^🥶/u.test(text)) zvuk('neuspech')
     },
     prachG: (fx, fy, barva, n) => prach(ox + fx * cell, oy + fy * cell, barva, n),
     kour: (fx, fy, n = 1) => {

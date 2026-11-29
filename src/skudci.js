@@ -110,7 +110,7 @@ export function uhas (S, i) {
 export function zabijTermity (S, i) {
   if (akce?.typ !== 'termiti' || akce.i !== i) return false
   S.prachG((i % S.COLS) + 0.5, Math.floor(i / S.COLS) + 0.5, '#f3e2b5', 10)
-  S.zprava('🔨 Termiti zahnáni! +1 🪙')
+  S.zprava('🔨 Kůrovec zahnán! +1 🪙')
   S.odmena((i % S.COLS) + 0.5, Math.floor(i / S.COLS), '')
   akce = null
   dalsi = performance.now() + 30000 + Math.random() * 20000
@@ -120,11 +120,11 @@ export function varovani () {
   if (ohne.size) return '🔥 Hoří! Hasí kýbl 💧, kámen oheň zastaví.'
   if (!akce) return null
   return {
-    mys: '🐭 Myš jde krást cukr! Dej cukr do domku s malými dvířky.',
-    termiti: '🐛 Termiti žerou dřevo! Ťukni kladivem 🔨. Pod dřevo dej kámen.',
-    datel: '🐦 Datel kluje strom! Postav strašáka.',
-    slimak: '🐌 Slimák žere trávu! Zastaví ho písek.',
-    pavouk: '🕷️ Pavouk plete síť! Pavouci se bojí lucerny.',
+    mys: '🐭 Myšice jde krást cukr! Dej cukr do domku s malými dvířky.',
+    termiti: '🪲 Kůrovec žere dřevo! Ťukni kladivem 🔨. Pod dřevo dej kámen.',
+    datel: '🐦 Strakapoud kluje strom! Postav strašáka.',
+    slimak: '🐌 Plzák žere trávu! Zastaví ho písek.',
+    pavouk: '🕷️ Křižák plete síť! Bojí se lucerny.',
     povoden: '🌊 Povodeň! Postav hráz z kamene.',
     mraz: '❄️ Mráz! Dej do domu lucernu.'
   }[akce.typ] || null
@@ -382,7 +382,7 @@ const AKCE = {
           if (k.hp <= 0) S.mrizka[r * S.COLS + c] = null
           a.nese = true; a.odchod = true
           S.zvuk('pisk')
-          S.zprava('🐭 Myš ukradla cukr! Dej cukr do domku s malými dvířky.')
+          S.zprava('🐭 Myšice ukradla cukr! Dej cukr do domku s malými dvířky.')
           S.zmena()
           return false
         }
@@ -393,7 +393,7 @@ const AKCE = {
       if (krok) { w.tr = krok[0]; w.tc = krok[1]; return false }
       // cesta ke cukru není – zeď vydržela
       a.odchod = true
-      S.zprava('🛡️ Myš se ke cukru nedostala! +1 🪙')
+      S.zprava('🛡️ Myšice se ke cukru nedostala! +1 🪙')
       S.odmena(w.c + 0.5, w.r, '')
       return false
     },
@@ -439,7 +439,7 @@ const AKCE = {
       a.snedeno++
       S.zmena()
       if (a.snedeno < 3 && blok(S, r - 1, c)?.t === 'drevo') { a.i -= S.COLS; a.cas = 0; return false }
-      S.zprava('🐛 Termiti snědli dřevo! Příště dej pod dřevo kámen.')
+      S.zprava('🪲 Kůrovec sežral dřevo! Příště dej pod dřevo kámen.')
       return true
     },
     kresli (ctx, S, t, a) {
@@ -483,7 +483,7 @@ const AKCE = {
         a.smer = Math.sign(dx) || 1
         if (blizko(S, a.i, 'strasak', 4) && d < 4) {
           a.faze = 'pryc'; a.smer = -a.smer
-          S.zprava('🛡️ Datel se lekl strašáka! +1 🪙')
+          S.zprava('🛡️ Strakapoud se lekl strašáka! +1 🪙')
           S.odmena(c + 0.5, r, '')
           return false
         }
@@ -494,7 +494,7 @@ const AKCE = {
       if (!S.mrizka[a.i] || !['listi', 'drevo'].includes(S.mrizka[a.i].t)) { a.faze = 'pryc'; return false }
       if (blizko(S, a.i, 'strasak', 4)) {
         a.faze = 'pryc'; a.smer = -a.smer
-        S.zprava('🛡️ Datel se lekl strašáka! +1 🪙')
+        S.zprava('🛡️ Strakapoud se lekl strašáka! +1 🪙')
         S.odmena(c + 0.5, r, '')
         return false
       }
@@ -508,7 +508,7 @@ const AKCE = {
       S.zmena()
       const dalsiCil = [[r, c - 1], [r, c + 1], [r + 1, c], [r - 1, c]].find(([rr, cc]) => ['listi', 'drevo'].includes(blok(S, rr, cc)?.t))
       if (a.snedeno < 3 && dalsiCil) { a.i = dalsiCil[0] * S.COLS + dalsiCil[1]; a.faze = 'leti'; return false }
-      S.zprava('🐦 Datel ničil strom! Postav k němu strašáka.')
+      S.zprava('🐦 Strakapoud ničil strom! Postav k němu strašáka.')
       a.faze = 'pryc'; a.smer = a.smer || 1
       return false
     },
@@ -547,7 +547,7 @@ const AKCE = {
       const ok = vse.filter(([r, c]) => blok(S, r + 1, c)?.t !== 'pisek')
       if (ok.length < vse.length && !a.pisekHlasen) {
         a.pisekHlasen = true
-        S.zprava('🛡️ Slimák se bojí písku! +1 🪙')
+        S.zprava('🛡️ Plzák se bojí písku! +1 🪙')
         S.odmena(w.c + 0.5, w.r, '')
       }
       if (!ok.length) { w.smer = -(w.smer || 1); return false }
@@ -575,7 +575,7 @@ const AKCE = {
       const tma = cesty.filter(i => !lucernaBlizko(S, i, 2))
       if (!tma.length) {
         if (!cesty.length) return false
-        S.zprava('🛡️ Pavouk se bojí světla! +1 🪙')
+        S.zprava('🛡️ Křižák se bojí světla! +1 🪙')
         S.odmena(S.COLS / 2, 2, '')
         a.hotovo = true
         return
@@ -601,7 +601,7 @@ const AKCE = {
         if (a.cas > 2.5) {
           if (!S.mrizka[a.i]) {
             site.set(a.i, t)
-            S.zprava('🕷️ Pavouk upředl síť! Smeť ji koštětem 🧹.')
+            S.zprava('🕷️ Křižák upředl síť! Smeť ji koštětem 🧹.')
           }
           a.faze = 'nahoru'
         }
