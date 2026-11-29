@@ -37,13 +37,15 @@ export const UROVNE = [
   { ikona: '🌸', nazev: 'Jarní probuzení', obdobi: 0, ukoly: [{ typ: 'mravenci', stav: true, n: 12, ikona: '🐜', text: 'Celé království: 12 mravenců' }, { typ: 'obrana', n: 3, ikona: '🛡️', text: 'Odraz 3 škůdce' }] }
 ]
 
-let stav = { objevy: {}, uroven: 0, pocty: {}, bonus: 0, titul: false, rok: 1, zlato: 1, v: 2 }
+let stav = { objevy: {}, uroven: 0, pocty: {}, bonus: 0, titul: false, rok: 1, zlato: 1, v: 3 }
 try {
   const d = JSON.parse(localStorage.getItem(KLIC))
   if (d && typeof d === 'object') {
     stav = { ...stav, ...d }
     // převod ze 4 ročních období na 8 úrovní; titul získaný bez mravenců se ruší
-    if (d.v !== 2) { stav.uroven = [0, 2, 4, 6][d.obdobi || 0] || 0; stav.pocty = {}; stav.titul = false; stav.v = 2 }
+    if (!d.v || d.v < 2) { stav.uroven = [0, 2, 4, 6][d.obdobi || 0] || 0; stav.pocty = {}; stav.titul = false; stav.v = 2 }
+    // zlato má být vzácné – jednorázově se zásoba sníží nejvýš na 2
+    if (stav.v < 3) { stav.zlato = Math.min(stav.zlato ?? 1, 2); stav.v = 3 }
   }
 } catch {}
 function uloz () { try { localStorage.setItem(KLIC, JSON.stringify(stav)) } catch {} }
@@ -63,7 +65,7 @@ export const zaznam = id => ZAZNAMY.find(z => z.id === id)
 export function objev (id) {
   if (stav.objevy[id] || !zaznam(id)) return null
   stav.objevy[id] = Date.now()
-  if (pocetObjevu() === 10 || pocetObjevu() === ZAZNAMY.length) stav.zlato = zlato() + 1 // zlatá kostka za 10 objevů a za celý atlas
+  if (pocetObjevu() === ZAZNAMY.length) stav.zlato = zlato() + 1 // vzácné: zlatá kostka jen za celý atlas
   uloz()
   return zaznam(id)
 }
@@ -75,7 +77,7 @@ function zkusDokoncit () {
   stav.uroven = (stav.uroven + 1) % UROVNE.length
   stav.pocty = {}
   stav.bonus += 3
-  if ((bylo + 1) % 2 === 0) stav.zlato = zlato() + 1 // zlatá kostka jen za sudou úroveň
+  if (bylo === 3 || bylo === 7) stav.zlato = zlato() + 1 // vzácné: zlatá kostka jen za 4. a 8. úroveň
   let titul = false
   if (bylo === UROVNE.length - 1) { titul = !stav.titul; stav.titul = true; stav.rok++ }
   uloz()

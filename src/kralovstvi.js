@@ -862,7 +862,7 @@ function obnovZlato () {
   const n = zlato()
   if (el) { el.textContent = '×' + n; el.closest('.slot').classList.toggle('prazdne', n < 1) }
   if (znameZlato !== null && n > znameZlato) {
-    rada({ id: 'zlato-' + n + '-' + Date.now(), text: `Dostal jsi zlatou kostku 🥇! Je nezničitelná – nestárne a nic ji nerozbije. Dej ji tam, kde je to nejdůležitější: pod mraveniště nebo nad cukr.`, zvyrazni: 'zlato', opakovat: 1 })
+    rada({ id: 'zlato-' + n + '-' + Date.now(), text: `Dostal jsi vzácnou zlatou kostku 🥇! Je nezničitelná – nestárne a nic ji nerozbije. Je jich málo, tak ji dej tam, kde je to nejdůležitější: pod mraveniště nebo nad cukr.`, zvyrazni: 'zlato', opakovat: 1 })
   }
   znameZlato = n
 }
@@ -893,7 +893,7 @@ function zpracujUroven (zmenaUrovne) {
   obnovZlato()
   if (!zmenaUrovne) return
   const { bylo, cislo, nove, noveCislo, titul } = zmenaUrovne
-  zprava = { t: performance.now(), text: titul ? `🎉 ${bylo.ikona} ${bylo.nazev} splněno! Celý rok je za tebou! 🏅` : `🎉 Úroveň ${cislo} splněna! Další: ${nove.ikona} ${nove.nazev} (${noveCislo}/8). +3 ⭐${cislo % 2 === 0 ? ' +1 🥇' : ''}` }
+  zprava = { t: performance.now(), text: titul ? `🎉 ${bylo.ikona} ${bylo.nazev} splněno! Celý rok je za tebou! 🏅` : `🎉 Úroveň ${cislo} splněna! Další: ${nove.ikona} ${nove.nazev} (${noveCislo}/8). +3 ⭐${cislo === 4 ? ' +1 🥇 vzácná zlatá kostka!' : ''}` }
   zvuk('uspech')
   for (let n = 0; n < 4; n++) setTimeout(() => jiskry(w * (0.2 + Math.random() * 0.6), h * 0.3), n * 200)
   if (titul) setTimeout(ukazTitul, 2500)
@@ -1172,7 +1172,7 @@ function akce (e) {
   } else if (!k) {
     if (vybrano === 'zlato') {
       if (zlato() < 1) {
-        zprava = { t: performance.now(), text: '🥇 Zlato dostaneš za splněné roční období a za objevy v atlasu 📖.' }
+        zprava = { t: performance.now(), text: '🥇 Zlato je vzácné – dostaneš ho za 4. a 8. úroveň a za celý atlas 📖. Když zlatou kostku smeteš koštětem, vrátí se ti.' }
         zvuk('smutek')
         return
       }
