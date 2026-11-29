@@ -89,6 +89,7 @@ export function smazSkudce () {
 export const jeSit = i => site.has(i)
 export const jeVoda = i => !!voda && voda.uroven > 0.5 && voda.bunky.has(i)
 export const hori = i => ohne.has(i)
+export const horiNeco = () => ohne.size > 0
 export const mrazi = () => akce?.typ === 'mraz'
 export function odstranSit (i) { return site.delete(i) }
 export function uhas (S, i) {
@@ -377,6 +378,7 @@ const AKCE = {
       const i = nahodny(cile)
       S.blesk((i % S.COLS) + 0.5, Math.floor(i / S.COLS) + 0.5)
       ohne.set(i, 0)
+      S.zvuk('syk')
     },
     krok: () => true,
     ...vychozi
@@ -399,7 +401,7 @@ const AKCE = {
       if (a.cas < 6) return false
       S.mrizka[a.i] = null
       S.prachG(c + 0.5, r + 0.5, '#c08a4f', 14)
-      S.zvuk('bourat')
+      S.zvuk('bourat', 'drevo')
       a.snedeno++
       S.zmena()
       if (a.snedeno < 3 && blok(S, r - 1, c)?.t === 'drevo') { a.i -= S.COLS; a.cas = 0; return false }
@@ -501,7 +503,7 @@ const AKCE = {
       if (a.jist < 1.2) return false
       a.jist = 0
       const pod = blok(S, w.r + 1, w.c)
-      if (pod?.t === 'trava') { pod.t = 'hlina'; S.prachG(w.c + 0.5, w.r + 1, '#4caf50', 5); S.zmena() }
+      if (pod?.t === 'trava') { pod.t = 'hlina'; S.prachG(w.c + 0.5, w.r + 1, '#4caf50', 5); S.zvuk('slimak'); S.zmena() }
       for (const cc of [w.c - 1, w.c + 1]) {
         const k = blok(S, w.r, cc)
         if (k?.t === 'listi' && Math.random() < 0.5) { S.mrizka[w.r * S.COLS + cc] = null; S.prachG(cc + 0.5, w.r + 0.5, '#43a047', 8); S.zmena() }
@@ -552,6 +554,7 @@ const AKCE = {
       for (let rr = r - 1; rr >= 0; rr--) if (pevna(S, rr, a.i % S.COLS)) { strop = rr; break }
       a.strop = strop + 1
       a.y = a.strop - 1; a.faze = 'dolu'; a.cas = 0
+      S.zvuk('pavouk')
     },
     krok (S, t, dt, a) {
       if (a.hotovo) return true
@@ -593,7 +596,7 @@ const AKCE = {
       const radky = Math.random() < 0.5 ? [r0] : [r0, r0 - 1]
       voda = { radky, uroven: 0, bunky: zaplav(S, radky) }
       a.skoda = false
-      S.zvuk('hrom')
+      S.zvuk('voda')
     },
     krok (S, t, dt, a) {
       const d = (t - a.t0) / 1000

@@ -1,5 +1,6 @@
 import './style.css'
 import { spustHru, zastavHru } from './kralovstvi.js'
+import { zvuk } from './zvuky.js'
 
 // ✏️ Tady si můžeš změnit jméno
 const JMENO = 'Slavčyk'
@@ -48,6 +49,7 @@ function pridejKulicku (x, y) {
 // Ťuknutí (funguje prstem i myší)
 canvas.addEventListener('pointerdown', (e) => {
   pridejKulicku(e.clientX, e.clientY)
+  zvuk('pop')
 })
 
 // Fyzika: gravitace, odrazy od stěn a mezi sebou

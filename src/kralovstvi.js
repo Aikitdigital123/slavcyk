@@ -2,7 +2,8 @@
 // Bez knihoven: textury kostek se kreslí přímo v kódu (pixel art 16×16).
 
 import * as P from './postavy.js'
-import { aktualizujSkudce, kresliSkudce, smazSkudce, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
+import { zvuk, prostredi, nastavNaladu, nastavAktivni, prepniRezim, ikonaZvuku } from './zvuky.js'
+import { aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
 import { aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
 import { aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
 
@@ -201,7 +202,6 @@ function vyrobPraskliny () {
 let mrizka = []
 let mince = 0
 let vybrano = 'cihla'
-let zvukZap = true
 let napovedaPryc = false
 const polozeno = new Map() // index -> čas položení (animace)
 let castice = []
@@ -293,77 +293,6 @@ function uloz () {
       }))
     } catch {}
   }, 300)
-}
-
-// ---------- Zvuky (WebAudio, žádné soubory) ----------
-let ac = null
-function audio () {
-  if (!zvukZap) return null
-  try {
-    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)()
-    if (ac.state === 'suspended') ac.resume()
-    return ac
-  } catch { return null }
-}
-// iPad/iPhone pustí zvuk až po skutečném ťuknutí – odemkneme ho tichým tónem
-function odemkniZvuk () {
-  const a = audio()
-  if (!a) return
-  try {
-    const b = a.createBuffer(1, 1, 22050)
-    const src = a.createBufferSource()
-    src.buffer = b
-    src.connect(a.destination)
-    src.start(0)
-  } catch {}
-  if (a.state === 'running') {
-    window.removeEventListener('touchend', odemkniZvuk, true)
-    window.removeEventListener('click', odemkniZvuk, true)
-  }
-}
-window.addEventListener('touchend', odemkniZvuk, true)
-window.addEventListener('click', odemkniZvuk, true)
-
-function ton (f, dur, typ = 'triangle', hlasitost = 0.12, zpozdeni = 0, f2) {
-  const a = audio(); if (!a) return
-  const t0 = a.currentTime + zpozdeni
-  const o = a.createOscillator(); const g = a.createGain()
-  o.type = typ
-  o.frequency.setValueAtTime(f, t0)
-  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur)
-  g.gain.setValueAtTime(hlasitost, t0)
-  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur)
-  o.connect(g).connect(a.destination)
-  o.start(t0); o.stop(t0 + dur + 0.02)
-}
-function sum (dur, hlasitost, filtr) {
-  const a = audio(); if (!a) return
-  const n = Math.floor(a.sampleRate * dur)
-  const buf = a.createBuffer(1, n, a.sampleRate)
-  const data = buf.getChannelData(0)
-  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n)
-  const s = a.createBufferSource(); s.buffer = buf
-  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filtr
-  const g = a.createGain(); g.gain.value = hlasitost
-  s.connect(f).connect(g).connect(a.destination)
-  s.start()
-}
-function zvuk (co, typKostky) {
-  switch (co) {
-    case 'polozit': ton((PODLE_ID[typKostky]?.ton || 300) * (0.95 + Math.random() * 0.1), 0.09, 'square', 0.05); sum(0.06, 0.12, 1400); break
-    case 'bourat': sum(0.14, 0.2, 700); ton(180, 0.1, 'triangle', 0.08, 0, 90); break
-    case 'opravit': ton(880, 0.08, 'triangle', 0.12); ton(1320, 0.16, 'triangle', 0.12, 0.08); break
-    case 'tuk': ton(160, 0.06, 'square', 0.05); break
-    case 'klik': ton(520, 0.04, 'sine', 0.06); break
-    case 'hrom': sum(1.4, 0.5, 260); break
-    case 'krtek': sum(0.8, 0.25, 160); break
-    case 'pisk': ton(2200, 0.08, 'sine', 0.06); ton(2500, 0.08, 'sine', 0.06, 0.1); break
-    case 'syk': sum(0.5, 0.18, 3000); break
-    case 'led': ton(1800, 0.25, 'sine', 0.06, 0, 2400); ton(2600, 0.3, 'sine', 0.05, 0.12); break
-    case 'bonk': ton(220, 0.16, 'square', 0.08, 0, 110); break
-    case 'krik': ton(1500, 0.35, 'sawtooth', 0.05, 0, 900); ton(1400, 0.3, 'sawtooth', 0.04, 0.25, 800); break
-    case 'smutek': ton(440, 0.18, 'triangle', 0.1); ton(330, 0.3, 'triangle', 0.1, 0.18); break
-  }
 }
 
 // ---------- Rozložení ----------
@@ -721,7 +650,7 @@ function svet () {
     odmena: (fx, fy, text) => {
       mince++
       if (text) textCastice(ox + fx * cell, oy + fy * cell, text)
-      ton(1180, 0.07, 'triangle', 0.08)
+      zvuk('mince')
       zmena()
     },
     snezeno: (fx, fy) => {
@@ -729,7 +658,11 @@ function svet () {
       zmena()
     },
     poof: (fx, fy) => prach(ox + fx * cell, oy + fy * cell, '#ddd', 6),
-    zprava: text => { zprava = { t: performance.now(), text } },
+    zprava: text => {
+      zprava = { t: performance.now(), text }
+      if (/^🛡️|^🔨|^🔥 Mravenci v teple|^🌧️/u.test(text)) zvuk('uspech')
+      else if (/^😢|^🐭 Myš ukradla|^🕳️ Krtek rozhrabal|^🐛 Termiti snědli|^🐦 Datel ničil|^🌊 Voda vzala|^🥶/u.test(text)) zvuk('neuspech')
+    },
     prachG: (fx, fy, barva, n) => prach(ox + fx * cell, oy + fy * cell, barva, n),
     kour: (fx, fy, n = 1) => {
       for (let k = 0; k < n; k++) castice.push({ x: ox + fx * cell + (Math.random() - 0.5) * cell * 0.5, y: oy + fy * cell, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 30, g: -10, zivot: 1.2, max: 1.2, vel: Math.max(4, cell * 0.16), barva: 'rgba(110,110,110,.55)' })
@@ -748,6 +681,9 @@ function aktualizuj (t, dt) {
   aktualizujPtaka(S, t, dt)
   aktualizujKrtka(S, t, dt)
   aktualizujSkudce(S, t, dt)
+  const nebezpeci = !!bourka || ptakVaruje() || krtekVaruje() || !!skudceVarovani()
+  nastavNaladu(nebezpeci ? 'napeti' : 'klid')
+  prostredi(dt, { tma: bourkaTma(t), ohen: horiNeco(), klid: !nebezpeci })
   const nm = pocetMravencu()
   if (nm !== zobrazeniMravenci) {
     zobrazeniMravenci = nm
@@ -902,7 +838,7 @@ function akce (e) {
     if (k) {
       mrizka[i] = null
       prach(cx, cy, PODLE_ID[k.t].barva, 12)
-      zvuk('bourat')
+      zvuk('bourat', k.t)
       zmena()
     }
   } else if (vybrano === 'kladivo') {
@@ -1026,9 +962,11 @@ function priprav () {
 
   document.getElementById('bourka').addEventListener('click', () => spustBourku(performance.now()))
   const btnZvuk = document.getElementById('zvuk')
+  btnZvuk.textContent = ikonaZvuku()
   btnZvuk.addEventListener('click', () => {
-    zvukZap = !zvukZap
-    btnZvuk.textContent = zvukZap ? '🔊' : '🔇'
+    prepniRezim()
+    btnZvuk.textContent = ikonaZvuku()
+    zvuk('klik')
   })
   document.getElementById('novySvet').addEventListener('click', () => {
     if (confirm('Začít úplně nový svět? Tohle království zmizí.')) {
@@ -1060,6 +998,7 @@ export function spustHru () {
   if (!pripraveno) priprav()
   prizpusob()
   bezi = true
+  nastavAktivni(true)
   posledni = performance.now()
   if (!dalsiBourka) dalsiBourka = posledni + 30000
   cancelAnimationFrame(rafId)
@@ -1068,6 +1007,7 @@ export function spustHru () {
 
 export function zastavHru () {
   bezi = false
+  nastavAktivni(false)
   cancelAnimationFrame(rafId)
   uloz()
 }
