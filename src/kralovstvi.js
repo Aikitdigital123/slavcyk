@@ -6,7 +6,7 @@ import { textura, praskliny } from './textury.js'
 import { nastavDen, denniCas, kresliKrajinu, aktualizujObdobi, kresliObdobi, kresliSvetlusky } from './krajina.js'
 import { klidny, pomaleji, uroven, bleskNe, dilnaVidena } from './nastaveni.js'
 import { rada, nastavKresleniFandy, otevriDilnu } from './napoveda.js'
-import { zlato, zmenZlato, rok, objev, udalost, obdobi, aktualniUkol, otevriAtlas, hvezdy, maTitul } from './atlas.js'
+import { urovenIdx, nastavStav, zlato, zmenZlato, rok, objev, udalost, obdobi, aktualniUkol, otevriAtlas, hvezdy, maTitul } from './atlas.js'
 import { zizalaAktivni, aktualizujPrirodu, kresliPrirodu, dohnatCas, smazPrirodu, ulozPrirodu, nactiPrirodu, novyStrom } from './priroda.js'
 import { zvuk, prostredi, nastavNaladu, nastavAktivni, prepniRezim, ikonaZvuku } from './zvuky.js'
 import { aktivniSkudce, spustSkudce as spustSkudceTyp, aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, roztrhniSit, casSiti, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
@@ -705,6 +705,7 @@ function svet () {
     },
     blesk: (fx, fy) => bleskNa(ox + fx * cell, oy + fy * cell),
     jeSit, jeVoda, w, h,
+    udalost: typ => ukol(typ),
     obdobi: obdobi(),
     noc: den.noc,
     barva: typ => PODLE_ID[typ]?.barva || '#888',
@@ -731,12 +732,17 @@ function otevriDilnuHry () {
 
 // 🐜 rady mravence Fandy – co dělat a čím
 let dalsiRada = 0
+let dalsiPovoden = 0
 let bezCukru = 0
-const TIP_OBDOBI = [
-  ['Jaro 🌱: nos nám cukr 🍬. Postav k němu cestu – vylezeme jen o jednu kostku, na vyšší zeď potřebujeme schody.', 'cukr'],
-  ['Léto ☀️: přijdou bouřky ⛈️ a žluny 🐦. Postav nad cukr a nad cestu stříšku, ať se máme kam schovat.', 'strecha'],
-  ['Podzim 🍂: myšice 🐭 kradou cukr. Dej cukr do domku s malými dvířky – my projdeme, myšice ne.', 'cukr'],
-  ['Začala zima ❄️! Postav domek se střechou a dej do něj 🏮 lucernu, jinak zmrzneme.', 'lucerna']
+const TIP_UROVNE = [
+  ['Úroveň 1 – Zahrádka ve Skorkově 🌱: postarej se o mraveniště. Polož 🍬 cukr kousek od něj, ať se vylíhne 5 mravenců.', 'cukr'],
+  ['Úroveň 2 – Louka u Podbrah 🌼: potřebujeme zásoby! Nos nám cukr a postav k němu cestu – vylezeme jen o jednu kostku.', 'cukr'],
+  ['Úroveň 3 – Borový les u Otradovic 🌲: přijde bouřka! Postav domek se střechou, ať se aspoň 3 z nás schovají v suchu.', 'strecha'],
+  ['Úroveň 4 – Břeh Jizery 🌊: Jizera se rozvodní! Postav na krajích hráz z kamene, ať voda nezaplaví mraveniště.', 'kamen'],
+  ['Úroveň 5 – Skorkovská alej 🌳: žluny číhají na cestě. Postav nad cestu ke cukru stříšky.', 'strecha'],
+  ['Úroveň 6 – Lesní bouřka ⛈️: bouřky přijdou častěji. Všichni mravenci musí být v suchu – střechu nad mraveniště i nad cestu!', 'strecha'],
+  ['Úroveň 7 – Zima ve Skorkově ❄️: nos zásoby a postav domek s 🏮 lucernou, ať nezmrzneme.', 'lucerna'],
+  ['Úroveň 8 – Jarní probuzení 🌸: vybuduj celé království – 12 mravenců a ochrana před škůdci!', 'cukr']
 ]
 function rady (t) {
   if (t < dalsiRada) return
@@ -744,7 +750,15 @@ function rady (t) {
   hlidejCukr(t)
   const ob = obdobi()
   if (t > 2500) rada({ id: 'uvod', text: 'Ahoj Slavčyku! Já jsem mravenec Fanda 🐜. Polož kousek od mraveniště 🍬 cukr – my ho odneseme domů a ty dostaneš 🪙.', zvyrazni: 'cukr' })
-  if (t > 4000) rada({ id: `obdobi-${rok()}-${ob}`, text: TIP_OBDOBI[ob][0], zvyrazni: TIP_OBDOBI[ob][1] })
+  const ui = urovenIdx()
+  if (t > 4000) rada({ id: `uroven-${rok()}-${ui}`, text: TIP_UROVNE[ui][0], zvyrazni: TIP_UROVNE[ui][1] })
+  // stavový úkol: kolik je mravenců
+  zpracujUroven(nastavStav('mravenci', pocetMravencu()))
+  // úroveň 4: Jizera se určitě rozvodní
+  if (ui === 3 && pocetMravencu() > 0 && !aktivniSkudce()) {
+    if (!dalsiPovoden) dalsiPovoden = t + 40000
+    if (t > dalsiPovoden && spustSkudceTyp('povoden', svet(), t)) dalsiPovoden = t + 70000 * (klidny() ? 1.3 : 1)
+  }
   if (ob === 3 && pocetMravencu() > 0 && !mrizka.some(k => k?.t === 'lucerna')) rada({ id: 'zima-lucerna', text: 'Brr, je zima! Bez 🏮 lucerny pod střechou zmrzneme. Lucerna stojí 1 🪙.', zvyrazni: 'lucerna', opakovat: 75 })
   bezCukru = mrizka.some(k => k?.t === 'cukr') ? 0 : bezCukru + 1
   if (bezCukru > 20 && pocetMravencu() > 0) rada({ id: 'bez-cukru', text: 'Došel nám cukr! Polož nový 🍬 kousek od mraveniště.', zvyrazni: 'cukr', opakovat: 120 })
@@ -796,12 +810,15 @@ function objevit (id) {
 
 // událost pro úkoly ročního období
 function ukol (typ) {
-  const zmenaObdobi = udalost(typ)
+  if (pocetMravencu() === 0) return // bez mravenců se úkoly nepočítají
+  zpracujUroven(udalost(typ))
+}
+function zpracujUroven (zmenaUrovne) {
   obnovUkol()
   obnovZlato()
-  if (!zmenaObdobi) return
-  const { bylo, nove, titul } = zmenaObdobi
-  zprava = { t: performance.now(), text: `🎉 ${bylo.ikona} ${bylo.nazev.split(' ')[0]} splněno! Přichází ${nove.ikona} ${nove.nazev.split(' ')[0].toLowerCase()}. +3 ⭐` }
+  if (!zmenaUrovne) return
+  const { bylo, cislo, nove, noveCislo, titul } = zmenaUrovne
+  zprava = { t: performance.now(), text: titul ? `🎉 ${bylo.ikona} ${bylo.nazev} splněno! Celý rok je za tebou! 🏅` : `🎉 Úroveň ${cislo} splněna! Další: ${nove.ikona} ${nove.nazev} (${noveCislo}/8). +3 ⭐ +2 🥇` }
   zvuk('uspech')
   for (let n = 0; n < 4; n++) setTimeout(() => jiskry(w * (0.2 + Math.random() * 0.6), h * 0.3), n * 200)
   if (titul) setTimeout(ukazTitul, 2500)
@@ -815,7 +832,7 @@ function obnovUkol () {
 function ukazTitul () {
   const o = document.createElement('div')
   o.className = 'titul-okno'
-  o.innerHTML = '<div><div class="medaile">🏅</div><h2>Čestný strážce přírody Skorkova</h2><p>Slavčyk prošel celý rok: jaro, léto, podzim i zimu. Mravenci jsou v bezpečí!</p><button>Hrát dál</button></div>'
+  o.innerHTML = '<div><div class="medaile">🏅</div><h2>Čestný strážce přírody Skorkova</h2><p>Slavčyk prošel všech 8 úrovní kolem Skorkova a jeho mravenčí království vydrželo jaro, léto, podzim i zimu!</p><button>Hrát dál</button></div>'
   o.addEventListener('click', () => o.remove())
   document.body.append(o)
   zvuk('uspech')
@@ -942,8 +959,10 @@ function aktualizuj (t, dt) {
         if (vsuchu) { zvuk('opravit'); jiskry(w / 2, oy + cell * 2) }
         zmena()
       }
-      dalsiBourka = t + (Math.max(35000, 80000 - postaveno() * 800) * (obdobi() === 1 ? 0.6 : 1) + Math.random() * 20000) * (klidny() ? 1.7 : 1)
-      ukol('bourka')
+      dalsiBourka = t + (Math.max(35000, 80000 - postaveno() * 800) * (obdobi() === 1 ? 0.6 : 1) * (urovenIdx() === 5 ? 0.5 : 1) + Math.random() * 20000) * (klidny() ? 1.7 : 1)
+      const vsichni = pocetMravencu()
+      if (vsuchu >= 3) ukol('vsuchu')
+      if (vsichni > 0 && vsuchu >= vsichni) ukol('vsichni')
       if (den.noc < 0.3) duhaDo = t + 15000 // po bouřce za dne duha
     }
   } else if (obdobi() === 3) {
@@ -956,7 +975,7 @@ function aktualizuj (t, dt) {
   } else if (t > dalsiBourka) {
     let postaveno = 0
     for (let i = 0; i < idx(ROWS - 2, 0); i++) if (mrizka[i]) postaveno++
-    if (postaveno >= 10) spustBourku(t)
+    if (postaveno >= 10 || urovenIdx() === 2 || urovenIdx() === 5) spustBourku(t)
     else dalsiBourka = t + 10000
   }
 }

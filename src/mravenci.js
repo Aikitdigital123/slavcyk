@@ -319,7 +319,7 @@ export function kresliPtaka (ctx, S, t) {
 }
 
 export function vSuchu (S) {
-  return mravenci.filter(m => kryta(S, m.r, m.c)).length
+  return mravenci.filter(m => m.doma || kryta(S, m.r, m.c)).length
 }
 export const pocetMravencu = () => mravenci.length
 export const vsichniMravenci = () => mravenci

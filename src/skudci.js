@@ -675,7 +675,11 @@ const AKCE = {
           if (skoda) { a.skoda = true; S.zprava('🌊 Voda vzala, co bylo dole! Hráz stav z kamene.'); S.zmena() }
         }
       } else if (d < 9.5) voda.uroven = Math.max(0, 1 - (d - 7) / 2.5)
-      else { voda = null; return true }
+      else {
+        voda = null
+        if (S.mrizka.some(k => k?.t === 'mraveniste')) { S.zprava('🛡️ Mraveniště přežilo povodeň!'); S.udalost?.('povoden') }
+        return true
+      }
       return false
     },
     ...vychozi
@@ -705,7 +709,8 @@ const AKCE = {
       if (d > 10) {
         for (const m of vsichniMravenci()) m.zmrzly = false
         if (a.zima) S.zprava('🥶 Mravenci zmrzli! Dej jim do domu lucernu.')
-        else { S.zprava(`🔥 Mravenci v teple! +${Math.max(1, a.teplo)} 🪙`); for (let n = 0; n < Math.max(1, a.teplo); n++) S.odmena(S.COLS / 2, 2, '') }
+        else if (a.teplo > 0) { S.zprava(`🔥 Mravenci v teple! +${a.teplo} 🪙`); for (let n = 0; n < a.teplo; n++) S.odmena(S.COLS / 2, 2, '') }
+        else S.zprava('❄️ Mráz přešel. Kde nejsou mravenci, nemá kdo zmrznout.')
         return true
       }
       return false

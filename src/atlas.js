@@ -25,21 +25,34 @@ export const ZAZNAMY = [
 ]
 const EMOJI = { zamek: '🏰', borovice: '🌲', jablon: '🍎', kostel: '⛪', jizera: '🏞️', bourka: '⛈️', duha: '🌈', mraz: '❄️', svetluska: '✨', zizala: '🪱' }
 
-export const OBDOBI = [
-  { id: 'jaro', ikona: '🌱', nazev: 'Jaro na zahrádce ve Skorkově', ukoly: [{ typ: 'cukr', n: 10, ikona: '🍬', text: 'Mravenci donesou domů 10 kousků cukru' }] },
-  { id: 'leto', ikona: '☀️', nazev: 'Léto na louce u Podbrah', ukoly: [{ typ: 'zluna', n: 3, ikona: '🐦', text: 'Ochraň mravence před žlunou 3×' }, { typ: 'bourka', n: 1, ikona: '⛈️', text: 'Přečkej bouřku' }] },
-  { id: 'podzim', ikona: '🍂', nazev: 'Podzim v borovém lese u Otradovic', ukoly: [{ typ: 'obrana', n: 3, ikona: '🛡️', text: 'Odraz 3 škůdce' }, { typ: 'cukr', n: 10, ikona: '🍬', text: 'Mravenci donesou 10 kousků cukru' }] },
-  { id: 'zima', ikona: '❄️', nazev: 'Zima ve Skorkově', ukoly: [{ typ: 'teplo', n: 2, ikona: '🔥', text: 'Udrž mravence v teple při 2 mrazech' }] }
+// 8 úrovní – každá v jiném místě kolem Skorkova; úkoly jdou splnit jen s živou kolonií mravenců
+export const UROVNE = [
+  { ikona: '🌱', nazev: 'Zahrádka ve Skorkově', obdobi: 0, ukoly: [{ typ: 'mravenci', stav: true, n: 5, ikona: '🐜', text: 'Vybuduj mraveniště s 5 mravenci' }, { typ: 'cukr', n: 5, ikona: '🍬', text: 'Mravenci donesou domů 5 kousků cukru' }] },
+  { ikona: '🌼', nazev: 'Louka u Podbrah', obdobi: 0, ukoly: [{ typ: 'cukr', n: 15, ikona: '🍬', text: 'Zásoby: mravenci donesou 15 kousků cukru' }] },
+  { ikona: '🌲', nazev: 'Borový les u Otradovic', obdobi: 1, ukoly: [{ typ: 'vsuchu', n: 1, ikona: '🏠', text: 'Odolný úkryt: při bouřce aspoň 3 mravenci v suchu' }] },
+  { ikona: '🌊', nazev: 'Břeh Jizery', obdobi: 1, ukoly: [{ typ: 'povoden', n: 1, ikona: '🌊', text: 'Mraveniště přežije povodeň' }] },
+  { ikona: '🌳', nazev: 'Skorkovská alej', obdobi: 2, ukoly: [{ typ: 'zluna', n: 3, ikona: '🐦', text: 'Bezpečné cesty: ochraň mravence před žlunou 3×' }] },
+  { ikona: '⛈️', nazev: 'Lesní bouřka', obdobi: 2, ukoly: [{ typ: 'vsichni', n: 2, ikona: '☔', text: 'Zachraň kolonii: 2 bouřky a nikdo nezmokne' }] },
+  { ikona: '❄️', nazev: 'Zima ve Skorkově', obdobi: 3, ukoly: [{ typ: 'cukr', n: 10, ikona: '🍬', text: 'Zásoby na zimu: 10 kousků cukru' }, { typ: 'teplo', n: 2, ikona: '🔥', text: 'Mravenci v teple při 2 mrazech' }] },
+  { ikona: '🌸', nazev: 'Jarní probuzení', obdobi: 0, ukoly: [{ typ: 'mravenci', stav: true, n: 12, ikona: '🐜', text: 'Celé království: 12 mravenců' }, { typ: 'obrana', n: 3, ikona: '🛡️', text: 'Odraz 3 škůdce' }] }
 ]
 
-let stav = { objevy: {}, obdobi: 0, pocty: {}, bonus: 0, titul: false, rok: 1, zlato: 1 }
-try { const d = JSON.parse(localStorage.getItem(KLIC)); if (d && typeof d === 'object') stav = { ...stav, ...d } } catch {}
+let stav = { objevy: {}, uroven: 0, pocty: {}, bonus: 0, titul: false, rok: 1, zlato: 1, v: 2 }
+try {
+  const d = JSON.parse(localStorage.getItem(KLIC))
+  if (d && typeof d === 'object') {
+    stav = { ...stav, ...d }
+    // převod ze 4 ročních období na 8 úrovní; titul získaný bez mravenců se ruší
+    if (d.v !== 2) { stav.uroven = [0, 2, 4, 6][d.obdobi || 0] || 0; stav.pocty = {}; stav.titul = false; stav.v = 2 }
+  }
+} catch {}
 function uloz () { try { localStorage.setItem(KLIC, JSON.stringify(stav)) } catch {} }
 
-// 🥇 zlato se nedá koupit – jen vyhrát (roční období, objevy)
+// 🥇 zlato se nedá koupit – jen vyhrát (úrovně, objevy)
 export const zlato = () => stav.zlato ?? 1
 export function zmenZlato (o) { stav.zlato = Math.max(0, zlato() + o); uloz() }
-export const obdobi = () => stav.obdobi
+export const urovenIdx = () => stav.uroven
+export const obdobi = () => UROVNE[stav.uroven].obdobi
 export const rok = () => stav.rok || 1
 export const hvezdy = () => Object.keys(stav.objevy).length + stav.bonus
 export const pocetObjevu = () => Object.keys(stav.objevy).length
@@ -55,28 +68,42 @@ export function objev (id) {
   return zaznam(id)
 }
 
-// událost ve hře posune úkoly ročního období; při splnění vrací změnu období
-export function udalost (typ) {
-  const ob = OBDOBI[stav.obdobi]
-  if (!ob.ukoly.some(u => u.typ === typ)) return null
-  stav.pocty[typ] = (stav.pocty[typ] || 0) + 1
-  uloz()
-  if (!ob.ukoly.every(u => (stav.pocty[u.typ] || 0) >= u.n)) return null
-  const bylo = stav.obdobi
-  stav.obdobi = (stav.obdobi + 1) % 4
+function zkusDokoncit () {
+  const ur = UROVNE[stav.uroven]
+  if (!ur.ukoly.every(u => (stav.pocty[u.typ] || 0) >= u.n)) return null
+  const bylo = stav.uroven
+  stav.uroven = (stav.uroven + 1) % UROVNE.length
   stav.pocty = {}
   stav.bonus += 3
-  stav.zlato = zlato() + 2 // splněné období = 2 zlaté kostky
+  stav.zlato = zlato() + 2 // splněná úroveň = 2 zlaté kostky
   let titul = false
-  if (bylo === 3) { titul = !stav.titul; stav.titul = true; stav.rok++ }
+  if (bylo === UROVNE.length - 1) { titul = !stav.titul; stav.titul = true; stav.rok++ }
   uloz()
-  return { bylo: OBDOBI[bylo], nove: OBDOBI[stav.obdobi], titul }
+  return { bylo: UROVNE[bylo], cislo: bylo + 1, nove: UROVNE[stav.uroven], noveCislo: stav.uroven + 1, titul }
+}
+
+// událost ve hře (cukr doma, ubráněný mravenec…) posune úkoly úrovně
+export function udalost (typ) {
+  const ur = UROVNE[stav.uroven]
+  if (!ur.ukoly.some(u => u.typ === typ && !u.stav)) return null
+  stav.pocty[typ] = (stav.pocty[typ] || 0) + 1
+  uloz()
+  return zkusDokoncit()
+}
+// stavový úkol (např. kolik je teď mravenců)
+export function nastavStav (typ, hodnota) {
+  const ur = UROVNE[stav.uroven]
+  if (!ur.ukoly.some(u => u.typ === typ && u.stav)) return null
+  if (stav.pocty[typ] === hodnota) return null
+  stav.pocty[typ] = hodnota
+  uloz()
+  return zkusDokoncit()
 }
 
 export function aktualniUkol () {
-  const ob = OBDOBI[stav.obdobi]
+  const ob = UROVNE[stav.uroven]
   const u = ob.ukoly.find(u => (stav.pocty[u.typ] || 0) < u.n) || ob.ukoly[ob.ukoly.length - 1]
-  return { ob, u, hotovo: Math.min(u.n, stav.pocty[u.typ] || 0) }
+  return { ob, u, hotovo: Math.min(u.n, stav.pocty[u.typ] || 0), cislo: stav.uroven + 1 }
 }
 
 // ---------- okno atlasu ----------
@@ -84,7 +111,7 @@ export function otevriAtlas ({ kresliIkonu, novySvet }) {
   zavriAtlas()
   const o = document.createElement('div')
   o.id = 'atlas'
-  const ob = OBDOBI[stav.obdobi]
+  const ob = UROVNE[stav.uroven]
   const ukoly = ob.ukoly.map(u => {
     const k = Math.min(u.n, stav.pocty[u.typ] || 0)
     return `<li class="${k >= u.n ? 'splneno' : ''}"><span>${u.ikona} ${u.text}</span><b>${k} / ${u.n}</b><i style="width:${(k / u.n) * 100}%"></i></li>`
@@ -95,9 +122,9 @@ export function otevriAtlas ({ kresliIkonu, novySvet }) {
       <h2>📖 Slavčykův atlas přírody</h2>
       <p class="atlas-souhrn">${pocetObjevu()} / ${ZAZNAMY.length} objevů · ⭐ ${hvezdy()} · 🥇 ${zlato()}${stav.titul ? ' · 🏅 Čestný strážce přírody Skorkova' : ''}</p>
       <section class="atlas-obdobi">
-        <h3>${ob.ikona} ${ob.nazev}${stav.rok > 1 ? ` · ${stav.rok}. rok` : ''}</h3>
+        <h3>${ob.ikona} Úroveň ${stav.uroven + 1}/8 · ${ob.nazev}${stav.rok > 1 ? ` · ${stav.rok}. rok` : ''}</h3>
         <ul>${ukoly}</ul>
-        <div class="atlas-rok">${OBDOBI.map((x, n) => `<span class="${n === stav.obdobi ? 'ted' : n < stav.obdobi ? 'hotovo' : ''}">${x.ikona}</span>`).join('<em>→</em>')}<span class="${stav.titul ? 'hotovo' : ''}">🏅</span></div>
+        <div class="atlas-rok">${UROVNE.map((x, n) => `<span title="${x.nazev}" class="${n === stav.uroven ? 'ted' : n < stav.uroven ? 'hotovo' : ''}">${x.ikona}</span>`).join('<em>→</em>')}<em>→</em><span class="${stav.titul ? 'hotovo' : ''}">🏅</span></div>
       </section>
       <div class="atlas-karty"></div>
       <button class="atlas-novy">🗑️ Začít nový svět</button>
