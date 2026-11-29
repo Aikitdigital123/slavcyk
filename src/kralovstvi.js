@@ -1,11 +1,15 @@
 // 🏰 Království kostek – stavění a opravování na jedné obrazovce
 // Bez knihoven: textury kostek se kreslí přímo v kódu (pixel art 16×16).
 
+import { aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu } from './mravenci.js'
+
 const COLS = 16
 const ROWS = 12
 const KLIC = 'slavcyk-kralovstvi-v1'
 
 const KOSTKY = [
+  { id: 'mraveniste', nazev: 'Mraveniště', barva: '#9a6a3a', ton: 220 },
+  { id: 'cukr', nazev: 'Cukr', barva: '#ffffff', ton: 990 },
   { id: 'trava', nazev: 'Tráva', barva: '#5cb85c', ton: 330 },
   { id: 'hlina', nazev: 'Hlína', barva: '#8b5a2b', ton: 260 },
   { id: 'kamen', nazev: 'Kámen', barva: '#8a8a8a', ton: 200 },
@@ -127,6 +131,27 @@ function vyrobTexturu (id) {
       g.fillStyle = '#5a4a3a'; g.fillRect(2, 0, 12, 2)
       g.fillStyle = '#fff8d6'; g.fillRect(4, 4, 2, 2)
       break
+    case 'mraveniste':
+      // kopeček hlíny s dírou, pozadí průhledné
+      for (let y = 5; y < 16; y++) {
+        const pul = Math.min(8, 1.5 + (y - 5) * 0.75)
+        for (let x = 0; x < 16; x++) {
+          if (Math.abs(x + 0.5 - 8) <= pul) bod(x, y, r() < 0.12 ? '#c9a06a' : vyber(['#9a6a3a', '#8b5e33', '#a87545', '#7d5330']))
+        }
+      }
+      g.fillStyle = '#2a1608'; g.fillRect(7, 8, 2, 2)
+      g.fillStyle = '#3e9b3e'; g.fillRect(1, 14, 1, 2); g.fillRect(14, 13, 1, 3); g.fillRect(4, 12, 1, 1)
+      break
+    case 'cukr':
+      kazdy((x, y) => {
+        let b = vyber(['#ffffff', '#f6f8fb', '#eef2f6', '#fbfcfe'])
+        if (x === 0 || y === 0) b = '#ffffff'
+        if (x === 15 || y === 15) b = '#c9d3de'
+        if (r() < 0.04) b = '#d6e8ff'
+        bod(x, y, b)
+      });
+      [[4, 4], [11, 6], [6, 11]].forEach(([x, y]) => { bod(x, y, '#9fd0ff'); bod(x + 1, y, '#ffffff') })
+      break
     case 'zlato':
       kazdy((x, y) => {
         let b = vyber(['#ffd700', '#f5c400', '#ffdf33', '#e6b800'])
@@ -169,6 +194,7 @@ let castice = []
 let bourka = null
 let blesk = null
 let dalsiBourka = 0
+let zprava = null
 
 const idx = (r, c) => r * COLS + c
 
@@ -182,6 +208,8 @@ function vychoziSvet () {
   dej(ROWS - 7, 2, 'listi')
   // kamínky
   dej(ROWS - 3, 12, 'kamen'); dej(ROWS - 3, 13, 'kamen'); dej(ROWS - 4, 13, 'kamen')
+  dej(ROWS - 3, 5, 'mraveniste')
+  dej(ROWS - 3, 9, 'cukr')
   mince = 0
 }
 
@@ -321,7 +349,7 @@ function kresliKopce (zakladna, amp, frekv, faze, barva) {
   ctx.fill()
 }
 
-const nepruhledne = k => k && k.t !== 'sklo' && k.t !== 'lucerna'
+const nepruhledne = k => k && k.t !== 'sklo' && k.t !== 'lucerna' && k.t !== 'mraveniste'
 
 // ---------- Hlavní kreslení ----------
 let praskliny
@@ -403,6 +431,13 @@ function kresli (t) {
           x += (cell - s) / 2
           y += cell - s
         }
+      }
+      // ukousaný cukr se zmenšuje
+      if (k.t === 'cukr' && k.hp !== undefined && s === cell) {
+        const sc = 0.45 + 0.55 * Math.max(0, k.hp) / 10
+        s = cell * sc
+        x += (cell - s) / 2
+        y += cell - s
       }
       // tráva pod jinou kostkou zhnědne na hlínu
       let typ = k.t
@@ -519,6 +554,24 @@ function kresli (t) {
   }
   ctx.globalAlpha = 1
 
+  // mravenci (nad kostkami, ať jsou vidět i za bouřky)
+  kresliMravence(ctx, svet(), t)
+
+  // velká zpráva uprostřed
+  let hlaska = null
+  if (zprava && t - zprava.t < 3500) hlaska = zprava.text
+  else if (bourka && pocetMravencu() > 0) hlaska = '🐜 Mravenci hledají střechu!'
+  else if (napovedaPryc && !mrizka.some(k => k?.t === 'mraveniste')) hlaska = 'Novinka: polož mraveniště 🐜 a cukr 🍬'
+  if (hlaska) {
+    ctx.font = `bold ${Math.max(17, Math.min(28, w / 24))}px -apple-system, system-ui, sans-serif`
+    ctx.fillStyle = '#fff'
+    ctx.strokeStyle = 'rgba(20,40,80,.55)'
+    ctx.lineWidth = 4
+    const y = oy + cell * 1.2 + Math.sin(t / 300) * 4
+    ctx.strokeText(hlaska, w / 2, y)
+    ctx.fillText(hlaska, w / 2, y)
+  }
+
   // nápověda na začátku
   if (!napovedaPryc) {
     ctx.font = `bold ${Math.max(18, Math.min(30, w / 22))}px -apple-system, system-ui, sans-serif`
@@ -531,8 +584,28 @@ function kresli (t) {
   }
 }
 
+// ---------- Svět pro mravence ----------
+function svet () {
+  return {
+    mrizka, COLS, ROWS, cell, ox, oy,
+    bourka: !!bourka && bourkaTma(performance.now()) > 0.3,
+    odmena: (fx, fy, text) => {
+      mince++
+      textCastice(ox + fx * cell, oy + fy * cell, text)
+      ton(1180, 0.07, 'triangle', 0.08)
+      zmena()
+    },
+    snezeno: (fx, fy) => {
+      jiskry(ox + fx * cell, oy + fy * cell, '#ffffff')
+      zmena()
+    },
+    poof: (fx, fy) => prach(ox + fx * cell, oy + fy * cell, '#ddd', 6)
+  }
+}
+
 // ---------- Aktualizace ----------
 function aktualizuj (t, dt) {
+  aktualizujMravence(svet(), t, dt)
   for (const m of mraky) {
     m.x += m.v * dt * (bourka ? 3 : 1)
     if (m.x > w + 150) { m.x = -150; m.y = 0.1 + Math.random() * 0.2 }
@@ -574,6 +647,13 @@ function aktualizuj (t, dt) {
     }
     if (t - bourka.start > bourka.dur) {
       bourka = null
+      const vsuchu = vSuchu(svet())
+      if (pocetMravencu() > 0) {
+        mince += vsuchu
+        zprava = { t, text: vsuchu ? `🏠 ${vsuchu} 🐜 v suchu! +${vsuchu} 🪙` : '💧 Mravenci zmokli – postav jim střechu!' }
+        if (vsuchu) { zvuk('opravit'); jiskry(w / 2, oy + cell * 2) }
+        zmena()
+      }
       dalsiBourka = t + 45000 + Math.random() * 30000
     }
   } else if (t > dalsiBourka) {
@@ -591,7 +671,7 @@ function spustBourku (t) {
   for (let c = 0; c < COLS; c++) {
     for (let r = 0; r < ROWS - 1; r++) {
       const k = mrizka[idx(r, c)]
-      if (k) { if (!k.z) vrcholy.push(idx(r, c)); break }
+      if (k) { if (!k.z && k.t !== 'mraveniste' && k.t !== 'cukr') vrcholy.push(idx(r, c)); break }
     }
   }
   vrcholy.sort(() => Math.random() - 0.5)
@@ -650,6 +730,7 @@ function akce (e) {
     }
   } else if (!k) {
     mrizka[i] = { t: vybrano, z: false }
+    if (vybrano === 'cukr') mrizka[i].hp = 10
     polozeno.set(i, performance.now())
     prach(cx, cy + cell / 2, PODLE_ID[vybrano].barva, 6)
     zvuk('polozit', vybrano)
@@ -753,6 +834,7 @@ function priprav () {
   document.getElementById('novySvet').addEventListener('click', () => {
     if (confirm('Začít úplně nový svět? Tohle království zmizí.')) {
       vychoziSvet()
+      smazMravence()
       napovedaPryc = false
       zmena()
     }

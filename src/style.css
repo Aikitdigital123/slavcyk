@@ -250,7 +250,7 @@ body.rezim-hra .panel { display: none; }
 }
 
 /* úzké obrazovky (iPhone, iPad mini na výšku): paleta ve dvou řadách */
-@media (max-width: 820px) {
+@media (max-width: 1024px) and (orientation: portrait), (max-width: 820px) {
   .paleta { flex-wrap: wrap; justify-content: center; overflow: visible; }
   .paleta > :first-child, .paleta > :last-child { margin-left: 0; margin-right: 0; }
   .oddelovac { display: none; }
