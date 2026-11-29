@@ -1,6 +1,7 @@
 // 🏰 Království kostek – stavění a opravování na jedné obrazovce
 // Bez knihoven: textury kostek se kreslí přímo v kódu (pixel art 16×16).
 
+import { aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
 import { aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
 
 const COLS = 16
@@ -321,6 +322,8 @@ function zvuk (co, typKostky) {
     case 'tuk': ton(160, 0.06, 'square', 0.05); break
     case 'klik': ton(520, 0.04, 'sine', 0.06); break
     case 'hrom': sum(1.4, 0.5, 260); break
+    case 'krtek': sum(0.8, 0.25, 160); break
+    case 'bonk': ton(220, 0.16, 'square', 0.08, 0, 110); break
     case 'krik': ton(1500, 0.35, 'sawtooth', 0.05, 0, 900); ton(1400, 0.3, 'sawtooth', 0.04, 0.25, 800); break
     case 'smutek': ton(440, 0.18, 'triangle', 0.1); ton(330, 0.3, 'triangle', 0.1, 0.18); break
   }
@@ -384,6 +387,15 @@ function kresliKopce (zakladna, amp, frekv, faze, barva) {
   ctx.lineTo(w, h)
   ctx.closePath()
   ctx.fill()
+}
+
+// je nad buňkou nějaká kostka (střecha)?
+function krytaBunka (r, c) {
+  for (let rr = r - 1; rr >= 0; rr--) {
+    const k = mrizka[idx(rr, c)]
+    if (k && k.t !== 'mraveniste') return true
+  }
+  return false
 }
 
 const nepruhledne = k => k && k.t !== 'sklo' && k.t !== 'lucerna' && k.t !== 'mraveniste'
@@ -594,11 +606,13 @@ function kresli (t) {
   // mravenci (nad kostkami, ať jsou vidět i za bouřky)
   kresliMravence(ctx, svet(), t)
   kresliPtaka(ctx, svet(), t)
+  kresliKrtka(ctx, svet(), t)
 
   // velká zpráva uprostřed
   let hlaska = null
   if (zprava && t - zprava.t < 3500) hlaska = zprava.text
   else if (ptakVaruje()) hlaska = '🦅 Pozor, pták! Schovej mravence!'
+  else if (krtekVaruje()) hlaska = '🐹 Pozor, krtek! Dej mraveniště na kámen!'
   else if (bourka && pocetMravencu() > 0) hlaska = '🐜 Mravenci hledají střechu!'
   else if (napovedaPryc && !mrizka.some(k => k?.t === 'mraveniste')) hlaska = 'Novinka: polož mraveniště 🐜 a cukr 🍬'
   if (hlaska) {
@@ -657,6 +671,8 @@ function svet () {
     },
     poof: (fx, fy) => prach(ox + fx * cell, oy + fy * cell, '#ddd', 6),
     zprava: text => { zprava = { t: performance.now(), text } },
+    prachG: (fx, fy, barva, n) => prach(ox + fx * cell, oy + fy * cell, barva, n),
+    zmena,
     zvuk
   }
 }
@@ -666,6 +682,7 @@ function aktualizuj (t, dt) {
   const S = svet()
   aktualizujMravence(S, t, dt)
   aktualizujPtaka(S, t, dt)
+  aktualizujKrtka(S, t, dt)
   for (const m of mraky) {
     m.x += m.v * dt * (bourka ? 3 : 1)
     if (m.x > w + 150) { m.x = -150; m.y = 0.1 + Math.random() * 0.2 }
@@ -683,6 +700,26 @@ function aktualizuj (t, dt) {
   castice = castice.filter(p => p.zivot > 0)
 
   if (bourka) {
+    if (bourkaTma(t) > 0.5) {
+      for (let i = 0; i < mrizka.length; i++) {
+        const k = mrizka[i]
+        if (k?.t !== 'cukr') continue
+        const r = Math.floor(i / COLS); const c = i % COLS
+        if (krytaBunka(r, c)) continue
+        k.hp = (k.hp ?? 10) - dt * 2.5
+        const cx = ox + c * cell + cell / 2
+        if (Math.random() < dt * 8) castice.push({ x: cx + (Math.random() - 0.5) * cell * 0.6, y: oy + (r + 1) * cell, vx: 0, vy: 30, g: 200, zivot: 0.5, max: 0.5, vel: Math.max(3, cell * 0.08), barva: '#dff1ff' })
+        if (!bourka.cukrHlaseno) {
+          bourka.cukrHlaseno = true
+          zprava = { t, text: '💧 Déšť rozpouští cukr! Postav nad něj stříšku.' }
+        }
+        if (k.hp <= 0) {
+          mrizka[i] = null
+          prach(cx, oy + r * cell + cell / 2, '#ffffff', 12)
+          zmena()
+        }
+      }
+    }
     for (const u of bourka.udery) {
       if (!u.hotovo && t - bourka.start >= u.cas) {
         u.hotovo = true
@@ -897,6 +934,7 @@ function priprav () {
     if (confirm('Začít úplně nový svět? Tohle království zmizí.')) {
       vychoziSvet()
       smazMravence()
+      smazKrtka()
       napovedaPryc = false
       zmena()
     }
