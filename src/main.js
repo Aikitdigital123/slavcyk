@@ -172,15 +172,16 @@ function otevriHru () {
   document.body.classList.add('rezim-hra')
   hraEl.hidden = false
   spustHru()
-  if (location.hash !== '#hra') history.replaceState(null, '', '#hra')
+  if (location.hash) history.replaceState(null, '', location.pathname)
 }
 function zavriHru () {
   vHre = false
   zastavHru()
   hraEl.hidden = true
   document.body.classList.remove('rezim-hra')
-  history.replaceState(null, '', location.pathname)
+  history.replaceState(null, '', '#hvezdy')
 }
 document.getElementById('hrat').addEventListener('click', otevriHru)
 document.getElementById('zpet').addEventListener('click', zavriHru)
-if (location.hash === '#hra') otevriHru()
+// hra je hlavní stránka; hvězdičky jen přes #hvezdy
+if (location.hash !== '#hvezdy') otevriHru()
