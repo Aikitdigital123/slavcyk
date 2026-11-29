@@ -3,9 +3,9 @@
 
 import * as P from './postavy.js'
 import { zvuk, prostredi, nastavNaladu, nastavAktivni, prepniRezim, ikonaZvuku } from './zvuky.js'
-import { aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
+import { aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, roztrhniSit, casSiti, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
 import { aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
-import { presunDomov, aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
+import { vsichniMravenci, presunDomov, aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
 
 const COLS = 16
 const ROWS = 12
@@ -216,6 +216,10 @@ let bourka = null
 let blesk = null
 let dalsiBourka = 0
 let zprava = null
+// když se 10 minut nehraje, království se vrátí úplně na začátek
+const NECINNOST = 10 * 60 * 1000
+let posledniDotyk = Date.now()
+let novyDenZprava = false
 let zobrazeniMravenci = -1
 let mravenciEl
 
@@ -239,7 +243,9 @@ function vychoziSvet () {
 function nacti () {
   try {
     const d = JSON.parse(localStorage.getItem(KLIC))
-    if (d && Array.isArray(d.m) && d.m.length === ROWS * COLS) {
+    const stary = !d?.cas || Date.now() - d.cas > NECINNOST
+    if (stary && d) novyDenZprava = true
+    if (d && !stary && Array.isArray(d.m) && d.m.length === ROWS * COLS) {
       mrizka = d.m.map(v => {
         if (!v) return null
         const z = v.endsWith('!')
@@ -296,7 +302,8 @@ function uloz () {
       localStorage.setItem(KLIC, JSON.stringify({
         m: mrizka.map(k => k ? k.t + (k.z ? '!' : '') : 0),
         mince,
-        mravenci: true
+        mravenci: true,
+        cas: Date.now()
       }))
     } catch {}
   }, 300)
@@ -679,14 +686,46 @@ function svet () {
     },
     blesk: (fx, fy) => bleskNa(ox + fx * cell, oy + fy * cell),
     jeSit, jeVoda, w, h,
+    roztrhniSit: (i, fx, fy) => roztrhniSit(svet(), i, fx, fy),
     padaMraveniste: i => padajici.some(p => p.bunky.some(b => b.k.t === 'mraveniste' && idx(b.r, b.c) === i)),
     zmena,
     zvuk
   }
 }
 
+function novyDen () {
+  vychoziSvet()
+  padajici = []
+  bourka = null
+  smazMravence()
+  smazKrtka()
+  smazSkudce()
+  napovedaPryc = false
+  posledniDotyk = Date.now()
+  zprava = { t: performance.now(), text: '🌅 Nový den! Království začíná od začátku.' }
+  zmena()
+}
+
+// praskliny se samy pomalu zahojí (kladivem hned a za zlaťák)
+let dalsiHojeni = 0
+function hojeni (t) {
+  if (t < dalsiHojeni) return
+  dalsiHojeni = t + 1000
+  mrizka.forEach((k, i) => {
+    if (!k?.z) return
+    k.zDoba = (k.zDoba || 0) + 1
+    if (k.zDoba > 60) {
+      k.z = false; k.zDoba = 0
+      jiskry(ox + (i % COLS) * cell + cell / 2, oy + Math.floor(i / COLS) * cell + cell / 2, '#ffffff')
+      zmena()
+    }
+  })
+}
+
 // ---------- Aktualizace ----------
 function aktualizuj (t, dt) {
+  if (Date.now() - posledniDotyk > NECINNOST) novyDen()
+  hojeni(t)
   aktualizujPady(t, dt)
   const S = svet()
   aktualizujMravence(S, t, dt)
@@ -856,6 +895,7 @@ function akce (e) {
   } else if (vybrano === 'kladivo') {
     if (k && k.z) {
       k.z = false
+      k.zDoba = 0
       mince++
       polozeno.set(i, performance.now() - 100)
       jiskry(cx, cy)
@@ -1078,10 +1118,13 @@ function priprav () {
   minceEl.addEventListener('animationend', () => minceEl.classList.remove('puls'))
   praskliny = vyrobPraskliny()
   nacti()
+  if (novyDenZprava) { zprava = { t: performance.now(), text: '🌅 Nový den! Království začíná od začátku.' }; novyDenZprava = false }
   postavPaletu()
   zmena()
 
+  paletaEl.addEventListener('pointerdown', () => { posledniDotyk = Date.now() })
   canvas.addEventListener('pointerdown', e => {
+    posledniDotyk = Date.now()
     try { canvas.setPointerCapture(e.pointerId) } catch {}
     tah = true
     posledniBunka = -1
@@ -1102,23 +1145,20 @@ function priprav () {
   })
   document.getElementById('novySvet').addEventListener('click', () => {
     if (confirm('Začít úplně nový svět? Tohle království zmizí.')) {
-      vychoziSvet()
-      padajici = []
-      smazMravence()
-      smazKrtka()
-      smazSkudce()
-      napovedaPryc = false
-      zmena()
+      novyDen()
     }
   })
   window.addEventListener('resize', () => { if (bezi) prizpusob() })
   const ulozHned = () => {
     try {
-      localStorage.setItem(KLIC, JSON.stringify({ m: mrizka.map(k => k ? k.t + (k.z ? '!' : '') : 0), mince, mravenci: true }))
+      localStorage.setItem(KLIC, JSON.stringify({ m: mrizka.map(k => k ? k.t + (k.z ? '!' : '') : 0), mince, mravenci: true, cas: Date.now() }))
     } catch {}
   }
   window.addEventListener('pagehide', ulozHned)
-  document.addEventListener('visibilitychange', () => { if (document.hidden) ulozHned() })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) ulozHned()
+    else if (Date.now() - posledniDotyk > NECINNOST) novyDen()
+  })
   pripraveno = true
 }
 
@@ -1126,6 +1166,8 @@ function priprav () {
 window.__skudce = typ => spustSkudce(typ, svet(), performance.now())
 window.__svet = () => mrizka
 window.__postavy = P
+window.__site = () => casSiti(performance.now())
+window.__mravenci = () => vsichniMravenci()
 
 export function spustHru () {
   if (!pripraveno) priprav()

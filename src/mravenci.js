@@ -23,6 +23,7 @@ export function presunDomov (stary, novy) {
 export function smazMravence () {
   mravenci = []
   ptak = null
+  dalsiPtak = 0
   casLihnuti.clear()
   doneseno.clear()
   zasoby.clear()
@@ -198,7 +199,12 @@ export function aktualizujMravence (S, t, dt) {
     const bunka = m.r * S.COLS + m.c
     m.uvizl = !m.doma && !!S.jeSit?.(bunka)
     m.plave = !m.doma && !!S.jeVoda?.(bunka)
-    if (m.uvizl || m.plave || m.zmrzly) { m.faze += dt * (m.uvizl ? 22 : 0); continue }
+    if (m.uvizl) {
+      // mravenec se po chvíli sám vyprostí a síť roztrhne
+      m.vSiti = (m.vSiti || 0) + dt
+      if (m.vSiti > 6) { m.vSiti = 0; S.roztrhniSit?.(bunka, m.x, m.y) } else { m.faze += dt * 22; continue }
+    } else m.vSiti = 0
+    if (m.plave || m.zmrzly) continue
 
     if (m.ceka > 0 && !(nebezpeci(S) && !m.doma && !kryta(S, m.r, m.c))) { m.ceka -= dt; continue }
     m.ceka = 0

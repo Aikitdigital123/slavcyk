@@ -18,7 +18,8 @@ const TYPY = ['mys', 'ohen', 'termiti', 'datel', 'slimak', 'pavouk', 'povoden', 
 let akce = null
 let dalsi = 0
 let dalsiTrava = 0
-const site = new Set()
+const site = new Map() // index buňky -> kdy vznikla síť
+const ZIVOT_SITE = 25000
 const ohne = new Map()
 let voda = null
 
@@ -83,8 +84,9 @@ function odchazej (S, w, dt, rychlost) {
 }
 
 // ---------- veřejné API ----------
+export const casSiti = t => [...site.values()].map(v => t - v)
 export function smazSkudce () {
-  akce = null; site.clear(); ohne.clear(); voda = null
+  akce = null; site.clear(); ohne.clear(); voda = null; dalsi = 0
   for (const m of vsichniMravenci()) m.zmrzly = false
 }
 export const jeSit = i => site.has(i)
@@ -93,6 +95,11 @@ export const hori = i => ohne.has(i)
 export const horiNeco = () => ohne.size > 0
 export const mrazi = () => akce?.typ === 'mraz'
 export function odstranSit (i) { return site.delete(i) }
+export function roztrhniSit (S, i, fx, fy) {
+  if (!site.delete(i)) return
+  S.prachG(fx, fy + 0.5, '#ffffff', 8)
+  S.zprava('🐜 Mravenec se vyprostil ze sítě!')
+}
 export function uhas (S, i) {
   if (!ohne.has(i)) return false
   ohne.delete(i)
@@ -133,7 +140,9 @@ export function spustSkudce (typ, S, t) {
 export function aktualizujSkudce (S, t, dt) {
   if (!dalsi) dalsi = t + 25000
   // pavučiny zmizí, když se do buňky postaví kostka
-  for (const i of site) if (S.mrizka[i] && S.mrizka[i].t !== 'mraveniste') site.delete(i)
+  for (const [i, vznik] of site) {
+    if ((S.mrizka[i] && S.mrizka[i].t !== 'mraveniste') || t - vznik > ZIVOT_SITE) site.delete(i)
+  }
   aktualizujOhen(S, t, dt)
   aktualizujVodu(S, t, dt)
 
@@ -159,7 +168,10 @@ export function aktualizujSkudce (S, t, dt) {
 export function kresliSkudce (ctx, S, t) {
   const c = S.cell
   // pavučiny
-  for (const i of site) kresliSit(ctx, S.ox + (i % S.COLS) * c, S.oy + Math.floor(i / S.COLS) * c, c, 1)
+  for (const [i, vznik] of site) {
+    const zbyva = (ZIVOT_SITE - (t - vznik)) / 4000
+    kresliSit(ctx, S.ox + (i % S.COLS) * c, S.oy + Math.floor(i / S.COLS) * c, c, Math.max(0, Math.min(1, zbyva)))
+  }
   // voda
   if (voda && voda.uroven > 0) kresliVodu(ctx, S, t)
   // oheň
@@ -569,7 +581,7 @@ const AKCE = {
         a.cas += dt
         if (a.cas > 2.5) {
           if (!S.mrizka[a.i]) {
-            site.add(a.i)
+            site.set(a.i, t)
             S.zprava('🕷️ Pavouk upředl síť! Smeť ji koštětem 🧹.')
           }
           a.faze = 'nahoru'

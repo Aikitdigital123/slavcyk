@@ -6,7 +6,7 @@ const TVRDE = new Set(['kamen', 'cihla', 'zlato'])
 let krtek = null
 let dalsi = 0
 
-export function smazKrtka () { krtek = null }
+export function smazKrtka () { krtek = null; dalsi = 0 }
 export const krtekVaruje = () => !!krtek && krtek.faze === 'jde'
 
 export function aktualizujKrtka (S, t, dt) {
