@@ -1,0 +1,778 @@
+// 🏰 Království kostek – stavění a opravování na jedné obrazovce
+// Bez knihoven: textury kostek se kreslí přímo v kódu (pixel art 16×16).
+
+const COLS = 16
+const ROWS = 12
+const KLIC = 'slavcyk-kralovstvi-v1'
+
+const KOSTKY = [
+  { id: 'trava', nazev: 'Tráva', barva: '#5cb85c', ton: 330 },
+  { id: 'hlina', nazev: 'Hlína', barva: '#8b5a2b', ton: 260 },
+  { id: 'kamen', nazev: 'Kámen', barva: '#8a8a8a', ton: 200 },
+  { id: 'cihla', nazev: 'Cihla', barva: '#b5452f', ton: 240 },
+  { id: 'drevo', nazev: 'Dřevo', barva: '#c08a4f', ton: 300 },
+  { id: 'sklo', nazev: 'Sklo', barva: '#bfe6ff', ton: 720 },
+  { id: 'strecha', nazev: 'Střecha', barva: '#8e2b22', ton: 280 },
+  { id: 'listi', nazev: 'Listí', barva: '#43a047', ton: 380 },
+  { id: 'pisek', nazev: 'Písek', barva: '#e8d38c', ton: 350 },
+  { id: 'lucerna', nazev: 'Lucerna', barva: '#ffd54f', ton: 600 },
+  { id: 'zlato', nazev: 'Zlato', barva: '#ffd700', ton: 880 }
+]
+const PODLE_ID = Object.fromEntries(KOSTKY.map(k => [k.id, k]))
+const NASTROJE = [
+  { id: 'kladivo', ikona: '🔨', nazev: 'Opravit' },
+  { id: 'guma', ikona: '🧹', nazev: 'Zbourat' }
+]
+
+// ---------- Textury ----------
+function nahoda (seed) {
+  let s = seed % 2147483647
+  if (s <= 0) s += 2147483646
+  return () => (s = s * 16807 % 2147483647) / 2147483647
+}
+function hash (t) {
+  let h = 7
+  for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return h
+}
+
+const textury = {}
+function textura (id) { return textury[id] || (textury[id] = vyrobTexturu(id)) }
+
+function vyrobTexturu (id) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 16
+  const g = c.getContext('2d')
+  const r = nahoda(hash(id))
+  const vyber = a => a[Math.floor(r() * a.length)]
+  const bod = (x, y, b) => { g.fillStyle = b; g.fillRect(x, y, 1, 1) }
+  const kazdy = f => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) f(x, y) }
+  const hlina = ['#8b5a2b', '#7a4e25', '#94633a', '#6e4420']
+
+  switch (id) {
+    case 'hlina':
+      kazdy((x, y) => bod(x, y, r() < 0.06 ? '#a3a3a3' : vyber(hlina)))
+      break
+    case 'trava':
+      kazdy((x, y) => {
+        let b = vyber(hlina)
+        if (y < 3 || (y < 5 && r() < 0.55)) b = vyber(['#5cb85c', '#4caf50', '#6ccf6c', '#3e9b3e'])
+        if (y === 0 && r() < 0.3) b = '#8be08b'
+        bod(x, y, b)
+      })
+      break
+    case 'kamen':
+      kazdy((x, y) => {
+        let b = vyber(['#8a8a8a', '#7d7d7d', '#969696', '#838383'])
+        if (x === 0 || y === 0) b = '#a8a8a8'
+        if (x === 15 || y === 15) b = '#5f5f5f'
+        bod(x, y, b)
+      })
+      for (let i = 0; i < 3; i++) {
+        let x = 2 + Math.floor(r() * 11); let y = 2 + Math.floor(r() * 11)
+        for (let k = 0; k < 4; k++) {
+          bod(x, y, '#666')
+          x = Math.min(14, x + (r() < 0.5 ? 1 : 0))
+          y = Math.max(1, Math.min(14, y + (r() < 0.5 ? 1 : -1)))
+        }
+      }
+      break
+    case 'cihla':
+      kazdy((x, y) => {
+        const rada = Math.floor(y / 4)
+        const xx = (x + (rada % 2) * 4) % 8
+        const spara = y % 4 === 3 || xx === 7
+        bod(x, y, spara ? vyber(['#d6ccbf', '#cbbfb0']) : vyber(['#b5452f', '#a63d29', '#c04e36', '#9c3a26']))
+      })
+      break
+    case 'drevo':
+      kazdy((x, y) => {
+        const prkno = Math.floor(y / 4)
+        let b = ['#c08a4f', '#b07a42', '#cc955a', '#b98349'][prkno]
+        if (y % 4 === 3) b = '#7a5230'
+        else if (r() < 0.12) b = '#9c6a38'
+        bod(x, y, b)
+      })
+      for (let p = 0; p < 4; p++) { bod(1, p * 4 + 1, '#4a4a4a'); bod(14, p * 4 + 1, '#4a4a4a') }
+      break
+    case 'sklo':
+      g.fillStyle = 'rgba(190,230,255,0.35)'
+      g.fillRect(0, 0, 16, 16)
+      g.fillStyle = 'rgba(235,248,255,0.95)'
+      g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16)
+      for (let i = 0; i < 5; i++) { bod(3 + i, 9 - i, 'rgba(255,255,255,.85)'); bod(7 + i, 12 - i, 'rgba(255,255,255,.55)') }
+      break
+    case 'strecha':
+      kazdy((x, y) => {
+        const rada = Math.floor(y / 4)
+        const xx = (x + (rada % 2) * 2) % 4
+        let b = vyber(['#8e2b22', '#97302a', '#86271f'])
+        if (y % 4 === 3) b = '#5e1c16'
+        else if (y % 4 === 0 && (xx === 1 || xx === 2)) b = '#b5463a'
+        else if (xx === 0) b = '#6f211a'
+        bod(x, y, b)
+      })
+      break
+    case 'listi':
+      kazdy((x, y) => bod(x, y, r() < 0.1 ? '#1b5e20' : vyber(['#2e7d32', '#388e3c', '#43a047', '#4caf50'])))
+      for (let i = 0; i < 4; i++) bod(Math.floor(r() * 16), Math.floor(r() * 16), '#d84343') // jablíčka
+      break
+    case 'pisek':
+      kazdy((x, y) => bod(x, y, r() < 0.05 ? '#c9b26a' : vyber(['#e8d38c', '#dcc67c', '#f0dc98', '#e3cd85'])))
+      break
+    case 'lucerna':
+      g.fillStyle = '#3b2f2f'; g.fillRect(0, 0, 16, 16)
+      kazdy((x, y) => { if (x >= 3 && x <= 12 && y >= 3 && y <= 13) bod(x, y, vyber(['#ffd54f', '#ffe082', '#ffca28', '#fff1a8'])) })
+      g.fillStyle = '#3b2f2f'; g.fillRect(7, 3, 2, 11); g.fillRect(3, 8, 10, 1)
+      g.fillStyle = '#5a4a3a'; g.fillRect(2, 0, 12, 2)
+      g.fillStyle = '#fff8d6'; g.fillRect(4, 4, 2, 2)
+      break
+    case 'zlato':
+      kazdy((x, y) => {
+        let b = vyber(['#ffd700', '#f5c400', '#ffdf33', '#e6b800'])
+        if (x === 0 || y === 0) b = '#fff3a0'
+        if (x === 15 || y === 15) b = '#b8860b'
+        bod(x, y, b)
+      });
+      [[3, 3], [4, 3], [3, 4], [11, 10], [12, 11]].forEach(([x, y]) => bod(x, y, '#ffffff'))
+      break
+  }
+  return c
+}
+
+function vyrobPraskliny () {
+  const c = document.createElement('canvas')
+  c.width = c.height = 16
+  const g = c.getContext('2d')
+  const r = nahoda(99)
+  g.fillStyle = 'rgba(30,20,10,.85)'
+  const smery = [[1, 1], [-1, 1], [1, -1], [-1, -1]]
+  for (const [sx, sy] of smery) {
+    let x = 8; let y = 8
+    for (let k = 0; k < 8; k++) {
+      g.fillRect(x, y, 1, 1)
+      if (r() < 0.75) x += sx
+      if (r() < 0.75) y += sy
+    }
+  }
+  return c
+}
+
+// ---------- Stav ----------
+let mrizka = []
+let mince = 0
+let vybrano = 'cihla'
+let zvukZap = true
+let napovedaPryc = false
+const polozeno = new Map() // index -> čas položení (animace)
+let castice = []
+let bourka = null
+let blesk = null
+let dalsiBourka = 0
+
+const idx = (r, c) => r * COLS + c
+
+function vychoziSvet () {
+  mrizka = new Array(ROWS * COLS).fill(null)
+  const dej = (r, c, t) => { mrizka[idx(r, c)] = { t, z: false } }
+  for (let c = 0; c < COLS; c++) { dej(ROWS - 1, c, 'hlina'); dej(ROWS - 2, c, 'trava') }
+  // stromek
+  dej(ROWS - 3, 2, 'drevo'); dej(ROWS - 4, 2, 'drevo')
+  for (const c of [1, 2, 3]) { dej(ROWS - 5, c, 'listi'); dej(ROWS - 6, c, 'listi') }
+  dej(ROWS - 7, 2, 'listi')
+  // kamínky
+  dej(ROWS - 3, 12, 'kamen'); dej(ROWS - 3, 13, 'kamen'); dej(ROWS - 4, 13, 'kamen')
+  mince = 0
+}
+
+function nacti () {
+  try {
+    const d = JSON.parse(localStorage.getItem(KLIC))
+    if (d && Array.isArray(d.m) && d.m.length === ROWS * COLS) {
+      mrizka = d.m.map(v => {
+        if (!v) return null
+        const z = v.endsWith('!')
+        const t = z ? v.slice(0, -1) : v
+        return PODLE_ID[t] ? { t, z } : null
+      })
+      mince = Number(d.mince) || 0
+      napovedaPryc = true
+      return
+    }
+  } catch {}
+  vychoziSvet()
+}
+
+let casUlozeni = null
+function uloz () {
+  clearTimeout(casUlozeni)
+  casUlozeni = setTimeout(() => {
+    try {
+      localStorage.setItem(KLIC, JSON.stringify({
+        m: mrizka.map(k => k ? k.t + (k.z ? '!' : '') : 0),
+        mince
+      }))
+    } catch {}
+  }, 300)
+}
+
+// ---------- Zvuky (WebAudio, žádné soubory) ----------
+let ac = null
+function audio () {
+  if (!zvukZap) return null
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)()
+    if (ac.state === 'suspended') ac.resume()
+    return ac
+  } catch { return null }
+}
+function ton (f, dur, typ = 'triangle', hlasitost = 0.12, zpozdeni = 0, f2) {
+  const a = audio(); if (!a) return
+  const t0 = a.currentTime + zpozdeni
+  const o = a.createOscillator(); const g = a.createGain()
+  o.type = typ
+  o.frequency.setValueAtTime(f, t0)
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur)
+  g.gain.setValueAtTime(hlasitost, t0)
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur)
+  o.connect(g).connect(a.destination)
+  o.start(t0); o.stop(t0 + dur + 0.02)
+}
+function sum (dur, hlasitost, filtr) {
+  const a = audio(); if (!a) return
+  const n = Math.floor(a.sampleRate * dur)
+  const buf = a.createBuffer(1, n, a.sampleRate)
+  const data = buf.getChannelData(0)
+  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n)
+  const s = a.createBufferSource(); s.buffer = buf
+  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filtr
+  const g = a.createGain(); g.gain.value = hlasitost
+  s.connect(f).connect(g).connect(a.destination)
+  s.start()
+}
+function zvuk (co, typKostky) {
+  switch (co) {
+    case 'polozit': ton((PODLE_ID[typKostky]?.ton || 300) * (0.95 + Math.random() * 0.1), 0.09, 'square', 0.05); sum(0.06, 0.12, 1400); break
+    case 'bourat': sum(0.14, 0.2, 700); ton(180, 0.1, 'triangle', 0.08, 0, 90); break
+    case 'opravit': ton(880, 0.08, 'triangle', 0.12); ton(1320, 0.16, 'triangle', 0.12, 0.08); break
+    case 'tuk': ton(160, 0.06, 'square', 0.05); break
+    case 'klik': ton(520, 0.04, 'sine', 0.06); break
+    case 'hrom': sum(1.4, 0.5, 260); break
+  }
+}
+
+// ---------- Rozložení ----------
+let canvas, ctx, paletaEl, minceEl
+let w = 0, h = 0, cell = 32, ox = 0, oy = 0
+let mraky = [], ptaci = []
+
+function prizpusob () {
+  const dpr = window.devicePixelRatio || 1
+  w = window.innerWidth
+  h = window.innerHeight
+  canvas.width = Math.round(w * dpr)
+  canvas.height = Math.round(h * dpr)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const nahore = document.querySelector('.hra-horni').getBoundingClientRect().bottom + 10
+  const dole = paletaEl.getBoundingClientRect().top - 10
+  cell = Math.max(12, Math.floor(Math.min(w / COLS, (dole - nahore) / ROWS)))
+  ox = Math.round((w - cell * COLS) / 2)
+  oy = Math.round(dole - cell * ROWS)
+  if (!mraky.length) {
+    for (let i = 0; i < 5; i++) mraky.push({ x: Math.random() * w, y: 0.12 + Math.random() * 0.18, s: 0.6 + Math.random() * 0.7, v: 6 + Math.random() * 14 })
+    for (let i = 0; i < 3; i++) ptaci.push({ x: Math.random() * w, y: 0.15 + Math.random() * 0.12, v: 30 + Math.random() * 25, f: Math.random() * 6 })
+  }
+}
+
+// ---------- Pomocné kreslení ----------
+function mix (a, b, t) {
+  const pa = parseInt(a.slice(1), 16); const pb = parseInt(b.slice(1), 16)
+  const ch = s => [(s >> 16) & 255, (s >> 8) & 255, s & 255]
+  const [r1, g1, b1] = ch(pa); const [r2, g2, b2] = ch(pb)
+  return `rgb(${Math.round(r1 + (r2 - r1) * t)},${Math.round(g1 + (g2 - g1) * t)},${Math.round(b1 + (b2 - b1) * t)})`
+}
+const easeOutBack = p => { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2) }
+
+function bourkaTma (t) {
+  if (!bourka) return 0
+  const p = (t - bourka.start) / bourka.dur
+  return Math.max(0, Math.min(1, p / 0.15, (1 - p) / 0.2))
+}
+
+function kresliMrak (x, y, s, barva) {
+  ctx.fillStyle = barva
+  ctx.beginPath()
+  for (const [dx, dy, r] of [[0, 0, 26], [28, -10, 32], [58, 0, 24], [30, 8, 26]]) {
+    ctx.moveTo(x + dx * s + r * s, y + dy * s)
+    ctx.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2)
+  }
+  ctx.fill()
+}
+
+function kresliKopce (zakladna, amp, frekv, faze, barva) {
+  ctx.fillStyle = barva
+  ctx.beginPath()
+  ctx.moveTo(0, h)
+  for (let x = 0; x <= w + 20; x += 20) {
+    ctx.lineTo(x, zakladna - amp * (0.5 + 0.5 * Math.sin(x * frekv + faze)))
+  }
+  ctx.lineTo(w, h)
+  ctx.closePath()
+  ctx.fill()
+}
+
+const nepruhledne = k => k && k.t !== 'sklo' && k.t !== 'lucerna'
+
+// ---------- Hlavní kreslení ----------
+let praskliny
+function kresli (t) {
+  const tma = bourkaTma(t)
+  ctx.imageSmoothingEnabled = false
+
+  // nebe
+  const gr = ctx.createLinearGradient(0, 0, 0, h)
+  gr.addColorStop(0, mix('#5fb4ff', '#2b3445', tma))
+  gr.addColorStop(1, mix('#d4f1ff', '#566070', tma))
+  ctx.fillStyle = gr
+  ctx.fillRect(0, 0, w, h)
+
+  // slunce s paprsky
+  const sx = w * 0.84; const sy = h * 0.2; const sr = Math.max(26, cell * 0.9)
+  ctx.save()
+  ctx.globalAlpha = 1 - tma * 0.85
+  ctx.translate(sx, sy)
+  ctx.rotate(t / 6000)
+  ctx.fillStyle = 'rgba(255,230,120,.55)'
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6)
+    ctx.fillRect(sr * 1.15, -3, sr * 0.5, 6)
+  }
+  ctx.beginPath(); ctx.arc(0, 0, sr, 0, Math.PI * 2); ctx.fillStyle = '#ffd84a'; ctx.fill()
+  ctx.restore()
+
+  // kopce v pozadí
+  const zem = oy + (ROWS - 2) * cell
+  kresliKopce(zem - cell * 1.2, cell * 3.5, 0.006, 1.3, mix('#a8d8a8', '#4a5a55', tma))
+  kresliKopce(zem + cell * 0.2, cell * 2.2, 0.011, 4.1, mix('#86c987', '#3f514a', tma))
+
+  // mraky
+  const barvaMraku = mix('#ffffff', '#59606e', tma)
+  for (const m of mraky) kresliMrak(m.x, m.y * h, m.s * Math.max(0.8, cell / 40), barvaMraku)
+
+  // ptáci
+  if (tma < 0.4) {
+    ctx.strokeStyle = 'rgba(40,50,70,.7)'
+    ctx.lineWidth = 2
+    for (const p of ptaci) {
+      const k = Math.sin(t / 120 + p.f) * 5
+      const y = p.y * h
+      ctx.beginPath()
+      ctx.moveTo(p.x - 9, y - k); ctx.lineTo(p.x, y); ctx.lineTo(p.x + 9, y - k)
+      ctx.stroke()
+    }
+  }
+
+  // ozdobná zem po stranách a pod mřížkou
+  const odC = -Math.ceil(ox / cell) - 1
+  const doC = COLS + Math.ceil((w - ox - COLS * cell) / cell) + 1
+  for (let c = odC; c < doC; c++) {
+    const x = ox + c * cell
+    if (c < 0 || c >= COLS) {
+      ctx.drawImage(textura('trava'), x, oy + (ROWS - 2) * cell, cell, cell)
+      ctx.drawImage(textura('hlina'), x, oy + (ROWS - 1) * cell, cell, cell)
+    }
+    for (let y = oy + ROWS * cell; y < h; y += cell) ctx.drawImage(textura('hlina'), x, y, cell, cell)
+  }
+
+  // kostky
+  const lucerny = []
+  const kladiva = []
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const i = idx(r, c)
+      const k = mrizka[i]
+      if (!k) continue
+      let x = ox + c * cell; let y = oy + r * cell; let s = cell
+      const start = polozeno.get(i)
+      if (start !== undefined) {
+        const p = (t - start) / 220
+        if (p >= 1) polozeno.delete(i)
+        else {
+          const sc = 0.3 + 0.7 * easeOutBack(Math.max(0, p))
+          s = cell * sc
+          x += (cell - s) / 2
+          y += cell - s
+        }
+      }
+      // tráva pod jinou kostkou zhnědne na hlínu
+      let typ = k.t
+      if (typ === 'trava' && r > 0 && nepruhledne(mrizka[idx(r - 1, c)])) typ = 'hlina'
+      ctx.drawImage(textura(typ), x, y, s, s)
+      // jemný stín od kostky nad touto
+      const nad = r > 0 ? mrizka[idx(r - 1, c)] : null
+      if (nad && nad.t !== 'sklo' && s === cell) {
+        ctx.fillStyle = 'rgba(0,0,0,.14)'
+        ctx.fillRect(x, y, s, Math.max(2, cell * 0.09))
+      }
+      if (k.z) {
+        ctx.drawImage(praskliny, x, y, s, s)
+        ctx.fillStyle = 'rgba(0,0,0,.2)'
+        ctx.fillRect(x, y, s, s)
+        kladiva.push([x + s / 2, y])
+      }
+      if (k.t === 'lucerna') lucerny.push([x + s / 2, y + s / 2])
+    }
+  }
+
+  // bouřkové ztmavení
+  if (tma > 0) {
+    ctx.fillStyle = `rgba(15,20,40,${tma * 0.35})`
+    ctx.fillRect(0, 0, w, h)
+  }
+
+  // záře luceren
+  if (lucerny.length) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (const [x, y] of lucerny) {
+      const rr = cell * (1.8 + 0.08 * Math.sin(t / 180 + x))
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rr)
+      g.addColorStop(0, `rgba(255,200,80,${0.35 + tma * 0.3})`)
+      g.addColorStop(1, 'rgba(255,200,80,0)')
+      ctx.fillStyle = g
+      ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2)
+    }
+    ctx.restore()
+  }
+
+  // déšť
+  if (tma > 0.05) {
+    ctx.strokeStyle = `rgba(200,220,255,${0.55 * tma})`
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    for (let i = 0; i < 90; i++) {
+      const x = ((i * 97.3 + t * 0.12) % (w + 60)) - 30
+      const y = (i * 53.7 + t * 0.9) % h
+      ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 14)
+    }
+    ctx.stroke()
+  }
+
+  // blesk
+  if (blesk) {
+    const d = t - blesk.t
+    if (d > 400) blesk = null
+    else {
+      const a = 1 - d / 400
+      ctx.fillStyle = `rgba(255,255,255,${a * 0.55})`
+      ctx.fillRect(0, 0, w, h)
+      ctx.save()
+      ctx.strokeStyle = `rgba(255,255,210,${a})`
+      ctx.lineWidth = 4
+      ctx.shadowColor = '#fff6a0'
+      ctx.shadowBlur = 18
+      ctx.beginPath()
+      blesk.body.forEach(([x, y], n) => n ? ctx.lineTo(x, y) : ctx.moveTo(x, y))
+      ctx.stroke()
+      ctx.restore()
+    }
+  }
+
+  // kladívka nad poškozenými kostkami
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `${Math.max(14, cell * 0.5)}px serif`
+  for (const [x, y] of kladiva) {
+    const bob = Math.sin(t / 220 + x) * cell * 0.1
+    const ky = Math.max(cell * 0.45, y - cell * 0.45 + bob)
+    const kr = Math.max(13, cell * 0.42)
+    ctx.beginPath()
+    ctx.arc(x, ky, kr, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255,255,255,.92)'
+    ctx.fill()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#ffb938'
+    ctx.stroke()
+    ctx.fillText('🔨', x, ky + 1)
+  }
+
+  // částice
+  for (const p of castice) {
+    const a = Math.max(0, p.zivot / p.max)
+    ctx.globalAlpha = a
+    if (p.druh === 'text') {
+      ctx.font = `bold ${Math.max(16, cell * 0.55)}px -apple-system, system-ui, sans-serif`
+      ctx.fillStyle = '#fff'
+      ctx.strokeStyle = 'rgba(0,0,0,.5)'
+      ctx.lineWidth = 3
+      ctx.strokeText(p.text, p.x, p.y)
+      ctx.fillText(p.text, p.x, p.y)
+    } else if (p.druh === 'jiskra') {
+      ctx.fillStyle = p.barva
+      const s = p.vel * a
+      ctx.fillRect(p.x - s / 2, p.y - s * 1.5, s, s * 3)
+      ctx.fillRect(p.x - s * 1.5, p.y - s / 2, s * 3, s)
+    } else {
+      ctx.fillStyle = p.barva
+      ctx.fillRect(p.x - p.vel / 2, p.y - p.vel / 2, p.vel, p.vel)
+    }
+  }
+  ctx.globalAlpha = 1
+
+  // nápověda na začátku
+  if (!napovedaPryc) {
+    ctx.font = `bold ${Math.max(18, Math.min(30, w / 22))}px -apple-system, system-ui, sans-serif`
+    ctx.fillStyle = '#fff'
+    ctx.strokeStyle = 'rgba(20,40,80,.5)'
+    ctx.lineWidth = 4
+    const y = oy + cell * 2 + Math.sin(t / 300) * 6
+    ctx.strokeText('Vyber kostku dole a ťukej ✨', w / 2, y)
+    ctx.fillText('Vyber kostku dole a ťukej ✨', w / 2, y)
+  }
+}
+
+// ---------- Aktualizace ----------
+function aktualizuj (t, dt) {
+  for (const m of mraky) {
+    m.x += m.v * dt * (bourka ? 3 : 1)
+    if (m.x > w + 150) { m.x = -150; m.y = 0.1 + Math.random() * 0.2 }
+  }
+  for (const p of ptaci) {
+    p.x += p.v * dt
+    if (p.x > w + 30) { p.x = -30; p.y = 0.12 + Math.random() * 0.15 }
+  }
+  for (const p of castice) {
+    p.zivot -= dt
+    p.x += p.vx * dt
+    p.y += p.vy * dt
+    p.vy += (p.g || 0) * dt
+  }
+  castice = castice.filter(p => p.zivot > 0)
+
+  if (bourka) {
+    for (const u of bourka.udery) {
+      if (!u.hotovo && t - bourka.start >= u.cas) {
+        u.hotovo = true
+        const k = mrizka[u.i]
+        if (k) {
+          k.z = true
+          const r = Math.floor(u.i / COLS); const c = u.i % COLS
+          const cx = ox + c * cell + cell / 2; const cy = oy + r * cell + cell / 2
+          const body = [[cx + (Math.random() - 0.5) * 80, 0]]
+          const kroky = 7
+          for (let n = 1; n <= kroky; n++) {
+            const p = n / kroky
+            body.push([cx + (body[0][0] - cx) * (1 - p) + (n < kroky ? (Math.random() - 0.5) * 40 : 0), cy * p])
+          }
+          blesk = { t, body }
+          prach(cx, cy, '#333', 10)
+          jiskry(cx, cy, '#fff6a0')
+          zvuk('hrom')
+          uloz()
+        }
+      }
+    }
+    if (t - bourka.start > bourka.dur) {
+      bourka = null
+      dalsiBourka = t + 45000 + Math.random() * 30000
+    }
+  } else if (t > dalsiBourka) {
+    let postaveno = 0
+    for (let i = 0; i < idx(ROWS - 2, 0); i++) if (mrizka[i]) postaveno++
+    if (postaveno >= 10) spustBourku(t)
+    else dalsiBourka = t + 10000
+  }
+}
+
+function spustBourku (t) {
+  if (bourka) return
+  // bouřka zasáhne vždy nejvyšší kostky ve sloupcích
+  const vrcholy = []
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS - 1; r++) {
+      const k = mrizka[idx(r, c)]
+      if (k) { if (!k.z) vrcholy.push(idx(r, c)); break }
+    }
+  }
+  vrcholy.sort(() => Math.random() - 0.5)
+  const cile = vrcholy.slice(0, 1 + Math.floor(Math.random() * 3))
+  bourka = { start: t, dur: 6500, udery: cile.map((i, n) => ({ i, cas: 1600 + n * 1400, hotovo: false })) }
+}
+
+// ---------- Částice ----------
+function prach (x, y, barva, pocet = 8) {
+  for (let i = 0; i < pocet; i++) {
+    castice.push({ x, y, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 120, g: 420, zivot: 0.5, max: 0.5, vel: Math.max(3, cell * 0.12), barva })
+  }
+}
+function jiskry (x, y, barva = '#fff3a0') {
+  for (let i = 0; i < 14; i++) {
+    castice.push({ druh: 'jiskra', x, y, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 200, g: 300, zivot: 0.7, max: 0.7, vel: Math.max(2, cell * 0.08), barva })
+  }
+}
+function textCastice (x, y, text) {
+  castice.push({ druh: 'text', text, x, y, vx: 0, vy: -50, zivot: 1.1, max: 1.1 })
+}
+
+// ---------- Ovládání ----------
+let tah = false
+let posledniBunka = -1
+
+function akce (e) {
+  const c = Math.floor((e.clientX - ox) / cell)
+  const r = Math.floor((e.clientY - oy) / cell)
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return
+  const i = idx(r, c)
+  if (i === posledniBunka) return
+  posledniBunka = i
+  const k = mrizka[i]
+  const cx = ox + c * cell + cell / 2; const cy = oy + r * cell + cell / 2
+
+  if (vybrano === 'guma') {
+    if (k) {
+      mrizka[i] = null
+      prach(cx, cy, PODLE_ID[k.t].barva, 12)
+      zvuk('bourat')
+      zmena()
+    }
+  } else if (vybrano === 'kladivo') {
+    if (k && k.z) {
+      k.z = false
+      mince++
+      polozeno.set(i, performance.now() - 100)
+      jiskry(cx, cy)
+      textCastice(cx, cy - cell * 0.4, '+1 🪙')
+      zvuk('opravit')
+      zmena()
+    } else if (k) {
+      zvuk('tuk')
+      polozeno.set(i, performance.now() - 150)
+    }
+  } else if (!k) {
+    mrizka[i] = { t: vybrano, z: false }
+    polozeno.set(i, performance.now())
+    prach(cx, cy + cell / 2, PODLE_ID[vybrano].barva, 6)
+    zvuk('polozit', vybrano)
+    napovedaPryc = true
+    zmena()
+  } else if (k.z) {
+    // poškozenou kostku opraví jen kladivo – připomeneme ho
+    const slot = paletaEl.querySelector('[data-id="kladivo"]')
+    slot.classList.remove('hop'); void slot.offsetWidth; slot.classList.add('hop')
+  }
+}
+
+function zmena () {
+  minceEl.textContent = `🪙 ${mince}`
+  uloz()
+}
+
+function vyber (id) {
+  vybrano = id
+  for (const s of paletaEl.querySelectorAll('.slot')) s.classList.toggle('vybrano', s.dataset.id === id)
+  zvuk('klik')
+}
+
+function postavPaletu () {
+  for (const k of KOSTKY) {
+    const b = document.createElement('button')
+    b.className = 'slot'
+    b.type = 'button'
+    b.dataset.id = k.id
+    b.setAttribute('aria-label', k.nazev)
+    b.title = k.nazev
+    const ic = document.createElement('canvas')
+    ic.width = ic.height = 16
+    ic.getContext('2d').drawImage(textura(k.id), 0, 0)
+    b.append(ic)
+    paletaEl.append(b)
+  }
+  const del = document.createElement('span')
+  del.className = 'oddelovac'
+  paletaEl.append(del)
+  for (const n of NASTROJE) {
+    const b = document.createElement('button')
+    b.className = 'slot nastroj'
+    b.type = 'button'
+    b.dataset.id = n.id
+    b.setAttribute('aria-label', n.nazev)
+    b.title = n.nazev
+    b.textContent = n.ikona
+    b.addEventListener('animationend', () => b.classList.remove('hop'))
+    paletaEl.append(b)
+  }
+  paletaEl.addEventListener('click', e => {
+    const b = e.target.closest('.slot')
+    if (b) vyber(b.dataset.id)
+  })
+  vyber(vybrano)
+}
+
+// ---------- Smyčka ----------
+let bezi = false
+let rafId = 0
+let posledni = 0
+let pripraveno = false
+
+function smycka (t) {
+  if (!bezi) return
+  const dt = Math.min((t - posledni) / 1000, 1 / 20)
+  posledni = t
+  aktualizuj(t, dt)
+  kresli(t)
+  rafId = requestAnimationFrame(smycka)
+}
+
+function priprav () {
+  canvas = document.getElementById('hraCanvas')
+  ctx = canvas.getContext('2d')
+  paletaEl = document.getElementById('paleta')
+  minceEl = document.getElementById('mince')
+  praskliny = vyrobPraskliny()
+  nacti()
+  postavPaletu()
+  zmena()
+
+  canvas.addEventListener('pointerdown', e => {
+    try { canvas.setPointerCapture(e.pointerId) } catch {}
+    tah = true
+    posledniBunka = -1
+    akce(e)
+  })
+  canvas.addEventListener('pointermove', e => { if (tah) akce(e) })
+  const konec = () => { tah = false; posledniBunka = -1 }
+  canvas.addEventListener('pointerup', konec)
+  canvas.addEventListener('pointercancel', konec)
+
+  document.getElementById('bourka').addEventListener('click', () => spustBourku(performance.now()))
+  const btnZvuk = document.getElementById('zvuk')
+  btnZvuk.addEventListener('click', () => {
+    zvukZap = !zvukZap
+    btnZvuk.textContent = zvukZap ? '🔊' : '🔇'
+  })
+  document.getElementById('novySvet').addEventListener('click', () => {
+    if (confirm('Začít úplně nový svět? Tohle království zmizí.')) {
+      vychoziSvet()
+      napovedaPryc = false
+      zmena()
+    }
+  })
+  window.addEventListener('resize', () => { if (bezi) prizpusob() })
+  pripraveno = true
+}
+
+export function spustHru () {
+  if (!pripraveno) priprav()
+  prizpusob()
+  bezi = true
+  posledni = performance.now()
+  if (!dalsiBourka) dalsiBourka = posledni + 30000
+  cancelAnimationFrame(rafId)
+  rafId = requestAnimationFrame(smycka)
+}
+
+export function zastavHru () {
+  bezi = false
+  cancelAnimationFrame(rafId)
+  uloz()
+}

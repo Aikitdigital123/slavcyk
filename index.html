@@ -21,7 +21,23 @@
     <img id="fotka" src="%BASE_URL%slavcyk.jpg" alt="Slavčyk" draggable="false" />
     <h1>Ahoj, já jsem <span id="jmeno">Slavčyk</span>!</h1>
     <p>Ťukni kamkoli na obrazovku ✨</p>
+    <button id="hrat" type="button">🏰 Království kostek</button>
   </header>
+
+  <section id="hra" hidden>
+    <canvas id="hraCanvas"></canvas>
+    <div class="hra-horni">
+      <button id="zpet" type="button">⭐ Zpět</button>
+      <span class="titul"><img src="%BASE_URL%slavcyk.jpg" alt="" /> Království Slavčyka</span>
+      <span class="vpravo">
+        <span id="mince">🪙 0</span>
+        <button id="bourka" type="button" aria-label="Přivolat bouřku">⛈️</button>
+        <button id="zvuk" type="button" aria-label="Zvuk">🔊</button>
+        <button id="novySvet" type="button" aria-label="Nový svět">🗑️</button>
+      </span>
+    </div>
+    <div class="paleta" id="paleta"></div>
+  </section>
 
   <div class="panel">
     <span id="pocet">0</span>

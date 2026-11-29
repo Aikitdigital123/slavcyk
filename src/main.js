@@ -1,4 +1,5 @@
 import './style.css'
+import { spustHru, zastavHru } from './kralovstvi.js'
 
 // ✏️ Tady si můžeš změnit jméno
 const JMENO = 'Slavčyk'
@@ -106,8 +107,10 @@ function smycka (ted) {
   const dt = Math.min((ted - posledni) / 1000, 1 / 30)
   posledni = ted
   // víc malých kroků = stabilnější fyzika
-  for (let i = 0; i < 4; i++) krok(dt / 4)
-  vykresli()
+  if (!vHre) {
+    for (let i = 0; i < 4; i++) krok(dt / 4)
+    vykresli()
+  }
   requestAnimationFrame(smycka)
 }
 requestAnimationFrame(smycka)
@@ -160,3 +163,24 @@ fotka.addEventListener('animationend', () => fotka.classList.remove('hop'))
 for (let i = 0; i < 6; i++) {
   setTimeout(() => pridejKulicku(sirka * (0.2 + Math.random() * 0.6), vyska * 0.4), i * 200)
 }
+
+// 🏰 Přepínání do hry a zpět
+let vHre = false
+const hraEl = document.getElementById('hra')
+function otevriHru () {
+  vHre = true
+  document.body.classList.add('rezim-hra')
+  hraEl.hidden = false
+  spustHru()
+  if (location.hash !== '#hra') history.replaceState(null, '', '#hra')
+}
+function zavriHru () {
+  vHre = false
+  zastavHru()
+  hraEl.hidden = true
+  document.body.classList.remove('rezim-hra')
+  history.replaceState(null, '', location.pathname)
+}
+document.getElementById('hrat').addEventListener('click', otevriHru)
+document.getElementById('zpet').addEventListener('click', zavriHru)
+if (location.hash === '#hra') otevriHru()
