@@ -1128,6 +1128,15 @@ function zkontrolujStabilitu (t) {
   // nejdřív padá to, co je níž
   kusy.sort((a, b) => Math.max(...b) - Math.max(...a))
   for (const kus of kusy) {
+    // samotné listí bez opory nepadá jako kostky – rozletí se jako padající lístky
+    if (kus.every(i => mrizka[i].t === 'listi' || mrizka[i].t === 'suche')) {
+      for (const i of kus) {
+        const barva = mrizka[i].t === 'suche' || obdobi() === 2 ? '#d98a2b' : '#4caf50'
+        for (let n = 0; n < 4; n++) castice.push({ x: ox + (i % COLS + Math.random()) * cell, y: oy + (Math.floor(i / COLS) + Math.random()) * cell, vx: (Math.random() - 0.5) * 50, vy: 15 + Math.random() * 20, g: 30, zivot: 1.8, max: 1.8, vel: Math.max(4, cell * 0.14), barva })
+        mrizka[i] = null
+      }
+      continue
+    }
     const bunky = kus.map(i => ({ k: mrizka[i], r: Math.floor(i / COLS), c: i % COLS }))
     for (const i of kus) mrizka[i] = null
     let d = 0
