@@ -376,3 +376,7 @@ body.rezim-hra .panel { display: none; }
   .hra-horni button, #mince, .pocitadlo { padding: 4px 7px; min-width: 38px; font-size: 15px; }
 }
 @media (max-width: 360px) { #bourka { display: none !important; } }
+@media (max-width: 360px) {
+  .vpravo { gap: 3px; }
+  .hra-horni button, #mince, .pocitadlo { padding: 3px 6px; font-size: 14px; min-width: 36px; }
+}
