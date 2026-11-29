@@ -1,7 +1,7 @@
 import './style.css'
 
 // ✏️ Tady si můžeš změnit jméno
-const JMENO = 'Brácha'
+const JMENO = 'Slavčyk'
 document.getElementById('jmeno').textContent = JMENO
 
 const canvas = document.getElementById('svet')
@@ -20,7 +20,8 @@ function prizpusobVelikost () {
   const dpr = window.devicePixelRatio || 1
   sirka = window.innerWidth
   vyska = window.innerHeight
-  podlaha = vyska - 96 // hvězdičky přistávají nad tlačítky
+  // hvězdičky přistávají nad tlačítky
+  podlaha = document.querySelector('.panel').getBoundingClientRect().top - 20
   canvas.width = sirka * dpr
   canvas.height = vyska * dpr
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -29,7 +30,9 @@ window.addEventListener('resize', prizpusobVelikost)
 prizpusobVelikost()
 
 function pridejKulicku (x, y) {
-  const r = 22 + Math.random() * 22
+  // na malém displeji (iPhone) menší hvězdičky
+  const meritko = Math.min(1, Math.max(0.55, Math.min(sirka, vyska) / 700))
+  const r = (22 + Math.random() * 22) * meritko
   kulicky.push({
     x, y, r,
     vx: (Math.random() - 0.5) * 600,
@@ -130,7 +133,7 @@ btnNaklon.addEventListener('click', async () => {
     }
     window.addEventListener('deviceorientation', priNaklonu)
     btnNaklon.classList.add('zapnuto')
-    btnNaklon.textContent = '📱 Nakloň iPad!'
+    btnNaklon.textContent = '📱 Nakloň mě!'
   } catch {
     btnNaklon.textContent = '📱 Náklon tu nejde'
   }
@@ -140,6 +143,18 @@ document.getElementById('smazat').addEventListener('click', () => {
   kulicky = []
   pocetEl.textContent = 0
 })
+
+// Ťuknutí na fotku = ohňostroj hvězdiček z fotky
+const fotka = document.getElementById('fotka')
+fotka.addEventListener('pointerdown', (e) => {
+  e.stopPropagation()
+  fotka.classList.remove('hop')
+  void fotka.offsetWidth
+  fotka.classList.add('hop')
+  const r = fotka.getBoundingClientRect()
+  for (let i = 0; i < 8; i++) pridejKulicku(r.left + r.width / 2, r.top + r.height / 2)
+})
+fotka.addEventListener('animationend', () => fotka.classList.remove('hop'))
 
 // Pár hvězdiček na začátek, ať to hned žije
 for (let i = 0; i < 6; i++) {

@@ -3,23 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow, noimageindex" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Brácha" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Slavčyk" />
+  <meta name="format-detection" content="telephone=no" />
   <meta name="theme-color" content="#0b1026" />
-  <title>Bráchův web</title>
+  <title>Slavčyk</title>
+  <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>" />
 </head>
 <body>
   <canvas id="svet"></canvas>
 
   <header class="nadpis">
-    <h1>Ahoj, já jsem <span id="jmeno">Brácha</span>!</h1>
+    <img id="fotka" src="%BASE_URL%slavcyk.jpg" alt="Slavčyk" draggable="false" />
+    <h1>Ahoj, já jsem <span id="jmeno">Slavčyk</span>!</h1>
     <p>Ťukni kamkoli na obrazovku ✨</p>
   </header>
 
   <div class="panel">
     <span id="pocet">0</span>
-    <button id="naklon" type="button">📱 Zapnout náklon</button>
+    <button id="naklon" type="button">📱 Náklon</button>
     <button id="smazat" type="button">🧹 Uklidit</button>
   </div>
 
