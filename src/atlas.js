@@ -31,10 +31,13 @@ export const OBDOBI = [
   { id: 'zima', ikona: '❄️', nazev: 'Zima ve Skorkově', ukoly: [{ typ: 'teplo', n: 2, ikona: '🔥', text: 'Udrž mravence v teple při 2 mrazech' }] }
 ]
 
-let stav = { objevy: {}, obdobi: 0, pocty: {}, bonus: 0, titul: false, rok: 1 }
+let stav = { objevy: {}, obdobi: 0, pocty: {}, bonus: 0, titul: false, rok: 1, zlato: 1 }
 try { const d = JSON.parse(localStorage.getItem(KLIC)); if (d && typeof d === 'object') stav = { ...stav, ...d } } catch {}
 function uloz () { try { localStorage.setItem(KLIC, JSON.stringify(stav)) } catch {} }
 
+// 🥇 zlato se nedá koupit – jen vyhrát (roční období, objevy)
+export const zlato = () => stav.zlato ?? 1
+export function zmenZlato (o) { stav.zlato = Math.max(0, zlato() + o); uloz() }
 export const obdobi = () => stav.obdobi
 export const rok = () => stav.rok || 1
 export const hvezdy = () => Object.keys(stav.objevy).length + stav.bonus
@@ -46,6 +49,7 @@ export const zaznam = id => ZAZNAMY.find(z => z.id === id)
 export function objev (id) {
   if (stav.objevy[id] || !zaznam(id)) return null
   stav.objevy[id] = Date.now()
+  if (pocetObjevu() % 5 === 0) stav.zlato = zlato() + 1 // každých 5 objevů = zlatá kostka
   uloz()
   return zaznam(id)
 }
@@ -61,6 +65,7 @@ export function udalost (typ) {
   stav.obdobi = (stav.obdobi + 1) % 4
   stav.pocty = {}
   stav.bonus += 3
+  stav.zlato = zlato() + 2 // splněné období = 2 zlaté kostky
   let titul = false
   if (bylo === 3) { titul = !stav.titul; stav.titul = true; stav.rok++ }
   uloz()
@@ -87,7 +92,7 @@ export function otevriAtlas ({ kresliIkonu, novySvet }) {
     <div class="atlas-okno" role="dialog" aria-label="Slavčykův atlas přírody">
       <button class="atlas-zavrit" aria-label="Zavřít">✕</button>
       <h2>📖 Slavčykův atlas přírody</h2>
-      <p class="atlas-souhrn">${pocetObjevu()} / ${ZAZNAMY.length} objevů · ⭐ ${hvezdy()}${stav.titul ? ' · 🏅 Čestný strážce přírody Skorkova' : ''}</p>
+      <p class="atlas-souhrn">${pocetObjevu()} / ${ZAZNAMY.length} objevů · ⭐ ${hvezdy()} · 🥇 ${zlato()}${stav.titul ? ' · 🏅 Čestný strážce přírody Skorkova' : ''}</p>
       <section class="atlas-obdobi">
         <h3>${ob.ikona} ${ob.nazev}${stav.rok > 1 ? ` · ${stav.rok}. rok` : ''}</h3>
         <ul>${ukoly}</ul>

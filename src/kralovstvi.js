@@ -6,7 +6,7 @@ import { textura, praskliny } from './textury.js'
 import { nastavDen, denniCas, kresliKrajinu, aktualizujObdobi, kresliObdobi, kresliSvetlusky } from './krajina.js'
 import { klidny, pomaleji, uroven, bleskNe, dilnaVidena } from './nastaveni.js'
 import { rada, nastavKresleniFandy, otevriDilnu } from './napoveda.js'
-import { rok, objev, udalost, obdobi, aktualniUkol, otevriAtlas, hvezdy, maTitul } from './atlas.js'
+import { zlato, zmenZlato, rok, objev, udalost, obdobi, aktualniUkol, otevriAtlas, hvezdy, maTitul } from './atlas.js'
 import { zizalaAktivni, aktualizujPrirodu, kresliPrirodu, dohnatCas, smazPrirodu, ulozPrirodu, nactiPrirodu, novyStrom } from './priroda.js'
 import { zvuk, prostredi, nastavNaladu, nastavAktivni, prepniRezim, ikonaZvuku } from './zvuky.js'
 import { aktivniSkudce, spustSkudce as spustSkudceTyp, aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, roztrhniSit, casSiti, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
@@ -35,7 +35,7 @@ const KOSTKY = [
 ]
 const PODLE_ID = Object.fromEntries([...KOSTKY, { id: 'suche', nazev: 'Suché listí', barva: '#cf7a22', ton: 380 }].map(k => [k.id, k]))
 // speciální věci se kupují za zlaťáky; cukr a mraveniště jsou zdarma, když žádné nemáš
-const CENY = { cukr: 1, lucerna: 1, strasak: 2, zlato: 2, mraveniste: 5 }
+const CENY = { cukr: 1, lucerna: 1, strasak: 2, mraveniste: 5 }
 function cena (typ) {
   const c = CENY[typ] || 0
   if ((typ === 'cukr' || typ === 'mraveniste') && !mrizka.some(k => k?.t === typ)) return 0
@@ -767,6 +767,17 @@ function rady (t) {
 }
 const nadNicNeni = i => { for (let r = Math.floor(i / COLS) - 1; r >= 0; r--) if (mrizka[idx(r, i % COLS)]) return false; return true }
 
+let znameZlato = null
+function obnovZlato () {
+  const el = document.getElementById('zasobaZlata')
+  const n = zlato()
+  if (el) { el.textContent = '×' + n; el.closest('.slot').classList.toggle('prazdne', n < 1) }
+  if (znameZlato !== null && n > znameZlato) {
+    rada({ id: 'zlato-' + n + '-' + Date.now(), text: `Dostal jsi zlatou kostku 🥇! Je nezničitelná – nestárne a nic ji nerozbije. Dej ji tam, kde je to nejdůležitější: pod mraveniště nebo nad cukr.`, zvyrazni: 'zlato', opakovat: 1 })
+  }
+  znameZlato = n
+}
+
 // 📖 objev do atlasu: kartička, hvězdička a 3 zlaťáky
 const objeveno = new Set()
 function objevit (id) {
@@ -775,6 +786,7 @@ function objevit (id) {
   const z = objev(id)
   if (!z) return
   mince += 3
+  obnovZlato()
   zprava = { t: performance.now(), text: `📖 Nová kartička: ${z.nazev}! +⭐ +3 🪙` }
   zvuk('objev')
   const b = document.getElementById('atlasBtn')
@@ -786,6 +798,7 @@ function objevit (id) {
 function ukol (typ) {
   const zmenaObdobi = udalost(typ)
   obnovUkol()
+  obnovZlato()
   if (!zmenaObdobi) return
   const { bylo, nove, titul } = zmenaObdobi
   zprava = { t: performance.now(), text: `🎉 ${bylo.ikona} ${bylo.nazev.split(' ')[0]} splněno! Přichází ${nove.ikona} ${nove.nazev.split(' ')[0].toLowerCase()}. +3 ⭐` }
@@ -987,7 +1000,7 @@ function spustBourku (t) {
   for (let c = 0; c < COLS; c++) {
     for (let r = 0; r < ROWS - 2; r++) {
       const k = mrizka[idx(r, c)]
-      if (k) { if (!k.z && k.t !== 'mraveniste' && k.t !== 'cukr' && !bleskNe(k.t)) vrcholy.push(idx(r, c)); break }
+      if (k) { if (!k.z && k.t !== 'mraveniste' && k.t !== 'cukr' && !bleskNe(k.t) && k.t !== 'zlato') vrcholy.push(idx(r, c)); break }
     }
   }
   vrcholy.sort(() => Math.random() - 0.5)
@@ -1036,6 +1049,7 @@ function akce (e) {
   }
   if (vybrano === 'guma') {
     if (k) {
+      if (k.t === 'zlato') { zmenZlato(1); textCastice(cx, cy - cell * 0.4, '+1 🥇'); obnovZlato() }
       mrizka[i] = null
       prach(cx, cy, PODLE_ID[k.t].barva, 12)
       zvuk('bourat', k.t)
@@ -1056,6 +1070,14 @@ function akce (e) {
       polozeno.set(i, performance.now() - 150)
     }
   } else if (!k) {
+    if (vybrano === 'zlato') {
+      if (zlato() < 1) {
+        zprava = { t: performance.now(), text: '🥇 Zlato dostaneš za splněné roční období a za objevy v atlasu 📖.' }
+        zvuk('smutek')
+        return
+      }
+      zmenZlato(-1); obnovZlato()
+    }
     const kolik = cena(vybrano)
     if (kolik > mince) {
       zprava = { t: performance.now(), text: `🪙 ${PODLE_ID[vybrano].nazev} stojí ${kolik} 🪙 – máš ${mince}. Sbírej zlaťáky!` }
@@ -1170,7 +1192,7 @@ function aktualizujPady (t, dt) {
       const k = b.k
       const cx = ox + b.c * cell + cell / 2; const cy = oy + r * cell + cell / 2
       if (k.t === 'sklo' && p.d >= 2) { prach(cx, cy, '#bfe6ff', 12); rozbito = true; continue }
-      if (p.d >= 3 && ['kamen', 'cihla', 'drevo', 'strecha', 'zlato', 'lucerna'].includes(k.t)) k.z = true
+      if (p.d >= 3 && ['kamen', 'cihla', 'drevo', 'strecha', 'lucerna'].includes(k.t)) k.z = true
       mrizka[idx(r, b.c)] = k
       if (k.t === 'mraveniste') presunDomov(idx(b.r, b.c), idx(r, b.c))
       prach(cx, cy + cell / 2, PODLE_ID[k.t]?.barva || '#888', 4)
@@ -1228,6 +1250,12 @@ function postavPaletu () {
       const c = document.createElement('span')
       c.className = 'cena'
       c.textContent = CENY[k.id]
+      b.append(c)
+    }
+    if (k.id === 'zlato') {
+      const c = document.createElement('span')
+      c.className = 'zasoba'
+      c.id = 'zasobaZlata'
       b.append(c)
     }
     paletaEl.append(b)
@@ -1333,6 +1361,7 @@ function priprav () {
   })
   document.getElementById('ukol').addEventListener('click', () => document.getElementById('atlasBtn').click())
   obnovUkol()
+  obnovZlato()
   window.addEventListener('resize', () => { if (bezi) prizpusob() })
   const ulozHned = () => {
     try {

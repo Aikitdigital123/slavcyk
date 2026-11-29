@@ -58,6 +58,7 @@ function starnuti (S) {
       return
     }
     if (k.p) return // přírodní kostky mají vlastní koloběh
+    if (k.t === 'zlato') return // zlato je nezničitelné
     if (k.t === 'mraveniste' && S.maMravence(i)) return // mravenci se o mraveniště starají
     let sance = (S.zrychleni || 1) / ((ZIVOT[k.t] || 300) * odolnost(k.t) * pomaleji())
     if (S.prsi && MOKNE.has(k.t) && nadNic(S, r, c)) sance *= 3
@@ -174,7 +175,7 @@ function zizaly (S, t) {
   dalsiZizala = t + (35000 + Math.random() * 25000) * pomaleji()
   const cile = []
   S.mrizka.forEach((k, i) => {
-    if (!k || k.p || k.z || !['kamen', 'cihla', 'zlato'].includes(k.t) || zizalyNe(k.t)) return
+    if (!k || k.p || k.z || !['kamen', 'cihla'].includes(k.t) || zizalyNe(k.t)) return
     const pod = S.mrizka[i + S.COLS]
     if (pod && (pod.t === 'hlina' || pod.t === 'trava')) cile.push(i)
   })
@@ -209,7 +210,7 @@ export function dohnatCas (S, ms) {
   const s = Math.min(ms / 1000, 3 * 24 * 3600)
   if (s < 30) return
   S.mrizka.forEach((k, i) => {
-    if (!k || k.p) return
+    if (!k || k.p || k.t === 'zlato') return
     const zivot = (ZIVOT[k.t] || 300) + ROZPAD
     if (Math.random() > Math.exp(-s / zivot)) S.mrizka[i] = null
     else if (Math.random() < 1 - Math.exp(-s / (ZIVOT[k.t] || 300))) { k.z = true; k.zDoba = Math.floor(Math.random() * 20) }
