@@ -256,7 +256,7 @@ body.rezim-hra .panel { display: none; }
   .oddelovac { display: none; }
 }
 /* iPad: větší kostky v paletě */
-@media (min-width: 1000px) and (min-height: 700px) {
+@media (min-width: 1300px) and (min-height: 700px) {
   .slot { width: 62px; height: 62px; padding: 8px; font-size: 32px; }
   .paleta { gap: 8px; padding: 10px; }
 }
@@ -288,3 +288,15 @@ body.rezim-hra .panel { display: none; }
 /* paleta se vždy zalomí – nic se neschová za okraj */
 .paleta { flex-wrap: wrap; justify-content: center; overflow: visible; }
 .paleta > :first-child, .paleta > :last-child { margin-left: 0; margin-right: 0; }
+
+/* cenovka speciálních kostek */
+.slot { position: relative; }
+.slot .cena {
+  position: absolute; right: -4px; bottom: -4px;
+  min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 10px; background: #ffd23f; color: #3a2400;
+  font: 800 12px/20px -apple-system, system-ui, sans-serif;
+  box-shadow: 0 1px 3px rgba(0,0,0,.4);
+  pointer-events: none;
+}
+.slot .cena::after { content: '🪙'; font-size: 9px; margin-left: 1px; }

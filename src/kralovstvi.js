@@ -5,7 +5,7 @@ import * as P from './postavy.js'
 import { zvuk, prostredi, nastavNaladu, nastavAktivni, prepniRezim, ikonaZvuku } from './zvuky.js'
 import { aktualizujSkudce, kresliSkudce, smazSkudce, horiNeco, varovani as skudceVarovani, jeSit, jeVoda, odstranSit, uhas, zabijTermity, spustSkudce } from './skudci.js'
 import { aktualizujKrtka, kresliKrtka, krtekVaruje, smazKrtka } from './krtek.js'
-import { aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
+import { presunDomov, aktualizujMravence, kresliMravence, vSuchu, smazMravence, pocetMravencu, aktualizujPtaka, kresliPtaka, ptakVaruje } from './mravenci.js'
 
 const COLS = 16
 const ROWS = 12
@@ -28,6 +28,13 @@ const KOSTKY = [
   { id: 'zlato', nazev: 'Zlato', barva: '#ffd700', ton: 880 }
 ]
 const PODLE_ID = Object.fromEntries(KOSTKY.map(k => [k.id, k]))
+// speciální věci se kupují za zlaťáky; cukr a mraveniště jsou zdarma, když žádné nemáš
+const CENY = { cukr: 1, lucerna: 1, strasak: 2, zlato: 2, mraveniste: 5 }
+function cena (typ) {
+  const c = CENY[typ] || 0
+  if ((typ === 'cukr' || typ === 'mraveniste') && !mrizka.some(k => k?.t === typ)) return 0
+  return c
+}
 const NASTROJE = [
   { id: 'kladivo', ikona: '🔨', nazev: 'Opravit' },
   { id: 'kybl', ikona: '💧', nazev: 'Hasit' },
@@ -226,7 +233,7 @@ function vychoziSvet () {
   dej(ROWS - 3, 12, 'kamen'); dej(ROWS - 3, 13, 'kamen'); dej(ROWS - 4, 13, 'kamen')
   dej(ROWS - 3, 5, 'mraveniste')
   dej(ROWS - 3, 9, 'cukr')
-  mince = 0
+  mince = 10
 }
 
 function nacti () {
@@ -485,6 +492,9 @@ function kresli (t) {
     }
   }
 
+  // padající kusy
+  kresliPady()
+
   // bouřkové ztmavení
   if (tma > 0) {
     ctx.fillStyle = `rgba(15,20,40,${tma * 0.35})`
@@ -669,6 +679,7 @@ function svet () {
     },
     blesk: (fx, fy) => bleskNa(ox + fx * cell, oy + fy * cell),
     jeSit, jeVoda, w, h,
+    padaMraveniste: i => padajici.some(p => p.bunky.some(b => b.k.t === 'mraveniste' && idx(b.r, b.c) === i)),
     zmena,
     zvuk
   }
@@ -676,6 +687,7 @@ function svet () {
 
 // ---------- Aktualizace ----------
 function aktualizuj (t, dt) {
+  aktualizujPady(t, dt)
   const S = svet()
   aktualizujMravence(S, t, dt)
   aktualizujPtaka(S, t, dt)
@@ -758,7 +770,7 @@ function aktualizuj (t, dt) {
         if (vsuchu) { zvuk('opravit'); jiskry(w / 2, oy + cell * 2) }
         zmena()
       }
-      dalsiBourka = t + 45000 + Math.random() * 30000
+      dalsiBourka = t + Math.max(35000, 80000 - postaveno() * 800) + Math.random() * 20000
     }
   } else if (t > dalsiBourka) {
     let postaveno = 0
@@ -855,6 +867,14 @@ function akce (e) {
       polozeno.set(i, performance.now() - 150)
     }
   } else if (!k) {
+    const kolik = cena(vybrano)
+    if (kolik > mince) {
+      zprava = { t: performance.now(), text: `🪙 ${PODLE_ID[vybrano].nazev} stojí ${kolik} 🪙 – máš ${mince}. Sbírej zlaťáky!` }
+      zvuk('smutek')
+      minceEl.classList.remove('puls'); void minceEl.offsetWidth; minceEl.classList.add('puls')
+      return
+    }
+    if (kolik) { mince -= kolik; textCastice(cx, cy - cell * 0.5, `−${kolik} 🪙`) }
     mrizka[i] = { t: vybrano, z: false }
     if (vybrano === 'cukr') mrizka[i].hp = 10
     polozeno.set(i, performance.now())
@@ -869,8 +889,114 @@ function akce (e) {
   }
 }
 
+// ---------- Gravitace: co nemá spojení se zemí, spadne ----------
+let padajici = []
+let stabilitaSpinava = true
+let posledniPadZprava = 0
+const postaveno = () => { let n = 0; for (let i = 0; i < idx(ROWS - 2, 0); i++) if (mrizka[i]) n++; return n }
+
+function zkontrolujStabilitu (t) {
+  stabilitaSpinava = false
+  const opora = new Uint8Array(ROWS * COLS)
+  const fronta = []
+  for (let c = 0; c < COLS; c++) { const i = idx(ROWS - 1, c); if (mrizka[i]) { opora[i] = 1; fronta.push(i) } }
+  // písek drží jen nahoru, ostatní kostky se drží i bokem (stromy, střechy)
+  while (fronta.length) {
+    const i = fronta.pop()
+    const r = Math.floor(i / COLS); const c = i % COLS
+    const jePisek = mrizka[i].t === 'pisek'
+    for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+      if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue
+      const j = idx(rr, cc)
+      if (opora[j] || !mrizka[j]) continue
+      const nahoru = rr === r - 1
+      if (!nahoru && (jePisek || mrizka[j].t === 'pisek')) continue
+      opora[j] = 1; fronta.push(j)
+    }
+  }
+  const volne = []
+  for (let i = 0; i < ROWS * COLS; i++) if (mrizka[i] && !opora[i]) volne.push(i)
+  if (!volne.length) return
+  // nepodepřené kostky seskupit do kusů, které padají spolu
+  const vKusu = new Map()
+  const kusy = []
+  for (const i0 of volne) {
+    if (vKusu.has(i0)) continue
+    const kus = []; const f = [i0]; vKusu.set(i0, kus)
+    while (f.length) {
+      const i = f.pop(); kus.push(i)
+      const r = Math.floor(i / COLS); const c = i % COLS
+      for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+        if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue
+        const j = idx(rr, cc)
+        if (!mrizka[j] || opora[j] || vKusu.has(j)) continue
+        if (rr === r && (mrizka[i].t === 'pisek' || mrizka[j].t === 'pisek')) continue
+        vKusu.set(j, kus); f.push(j)
+      }
+    }
+    kusy.push(kus)
+  }
+  // nejdřív padá to, co je níž
+  kusy.sort((a, b) => Math.max(...b) - Math.max(...a))
+  for (const kus of kusy) {
+    const bunky = kus.map(i => ({ k: mrizka[i], r: Math.floor(i / COLS), c: i % COLS }))
+    for (const i of kus) mrizka[i] = null
+    let d = 0
+    while (bunky.every(b => b.r + d + 1 < ROWS && !mrizka[idx(b.r + d + 1, b.c)])) d++
+    if (d === 0) { for (const b of bunky) mrizka[idx(b.r, b.c)] = b.k; continue }
+    for (const b of bunky) mrizka[idx(b.r + d, b.c)] = { rezervace: true }
+    padajici.push({ bunky, d, dy: 0, v: 0 })
+  }
+  for (const p of padajici) for (const b of p.bunky) if (mrizka[idx(b.r + p.d, b.c)]?.rezervace) mrizka[idx(b.r + p.d, b.c)] = null
+  if (t - posledniPadZprava > 8000) {
+    posledniPadZprava = t
+    const strom = padajici.some(p => p.bunky.some(b => b.k.t === 'listi'))
+    zprava = { t, text: strom ? '🌳 Strom spadl! Bez kmene a základu nic nestojí.' : '💥 Spadlo to! Stav od země, nic nevisí ve vzduchu.' }
+  }
+}
+
+function aktualizujPady (t, dt) {
+  if (stabilitaSpinava && !padajici.length) zkontrolujStabilitu(t)
+  for (const p of padajici) {
+    p.v += 28 * dt
+    p.dy = Math.min(p.d, p.dy + p.v * dt)
+  }
+  const dopadle = padajici.filter(p => p.dy >= p.d)
+  if (!dopadle.length) return
+  padajici = padajici.filter(p => p.dy < p.d)
+  for (const p of dopadle) {
+    let rozbito = false
+    for (const b of p.bunky) {
+      let r = b.r + p.d
+      while (r > 0 && mrizka[idx(r, b.c)]) r-- // mezitím tam někdo něco postavil
+      const k = b.k
+      const cx = ox + b.c * cell + cell / 2; const cy = oy + r * cell + cell / 2
+      if (k.t === 'sklo' && p.d >= 2) { prach(cx, cy, '#bfe6ff', 12); rozbito = true; continue }
+      if (p.d >= 3 && ['kamen', 'cihla', 'drevo', 'strecha', 'zlato', 'lucerna'].includes(k.t)) k.z = true
+      mrizka[idx(r, b.c)] = k
+      if (k.t === 'mraveniste') presunDomov(idx(b.r, b.c), idx(r, b.c))
+      prach(cx, cy + cell / 2, PODLE_ID[k.t]?.barva || '#888', 4)
+    }
+    zvuk(rozbito ? 'bourat' : 'polozit', rozbito ? 'sklo' : (p.bunky[0].k.t === 'pisek' ? 'pisek' : 'hlina'))
+    if (p.d >= 2) zvuk('hrom-maly')
+  }
+  stabilitaSpinava = true
+  zmena()
+}
+
+function kresliPady () {
+  for (const p of padajici) {
+    for (const b of p.bunky) {
+      const x = ox + b.c * cell; const y = oy + (b.r + p.dy) * cell
+      ctx.drawImage(textura(b.k.t), x, y, cell, cell)
+      if (b.k.z) ctx.drawImage(praskliny, x, y, cell, cell)
+    }
+  }
+}
+
 let posledniMince = null
 function zmena () {
+  stabilitaSpinava = true
   if (posledniMince !== null && mince > posledniMince) {
     minceEl.classList.remove('puls'); void minceEl.offsetWidth; minceEl.classList.add('puls')
   }
@@ -899,6 +1025,12 @@ function postavPaletu () {
     ic.width = ic.height = 16
     ic.getContext('2d').drawImage(textura(k.id), 0, 0)
     b.append(ic)
+    if (CENY[k.id]) {
+      const c = document.createElement('span')
+      c.className = 'cena'
+      c.textContent = CENY[k.id]
+      b.append(c)
+    }
     paletaEl.append(b)
   }
   const del = document.createElement('span')
@@ -971,6 +1103,7 @@ function priprav () {
   document.getElementById('novySvet').addEventListener('click', () => {
     if (confirm('Začít úplně nový svět? Tohle království zmizí.')) {
       vychoziSvet()
+      padajici = []
       smazMravence()
       smazKrtka()
       smazSkudce()

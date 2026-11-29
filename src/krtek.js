@@ -52,7 +52,11 @@ export function aktualizujKrtka (S, t, dt) {
     if (t - k.t0 > 1600) { k.faze = 'odchod'; k.smer = -k.smer }
   } else {
     k.x += k.smer * 3 * dt
-    if (k.x < -3 || k.x > S.COLS + 3) { krtek = null; dalsi = t + 60000 + Math.random() * 30000 }
+    if (k.x < -3 || k.x > S.COLS + 3) {
+      krtek = null
+      const hnizd = S.mrizka.filter(b => b?.t === 'mraveniste').length
+      dalsi = t + Math.max(35000, 80000 - 15000 * (hnizd - 1)) + Math.random() * 20000
+    }
   }
 }
 

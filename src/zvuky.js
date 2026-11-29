@@ -160,6 +160,7 @@ export function zvuk (co, typ) {
       ton({ f: 220, f2: 110, dur: 0.15, typ: 'square', vol: 0.1, filtr: { typ: 'lowpass', f: 1200 } })
       ton({ f: 300, f2: 700, dur: 0.35, vol: 0.12, za: 0.08, vib: 40, vibF: 18 })
       break
+    case 'hrom-maly': sum({ dur: 0.35, vol: 0.4, f: 200, f2: 60 }); ton({ f: 80, f2: 45, dur: 0.3, vol: 0.25 }); break
     case 'syk': sum({ dur: 0.7, vol: 0.25, typ: 'highpass', f: 2500, f2: 6000 }); break
     case 'led': for (let n = 0; n < 6; n++) ton({ f: 2000 + Math.random() * 2500, dur: 0.6, vol: 0.05, za: n * 0.08, rev: 0.6 }); break
     case 'pavouk': ton({ f: 900, f2: 180, dur: 1.1, typ: 'triangle', vol: 0.07, vib: 25, vibF: 7, rev: 0.4 }); break

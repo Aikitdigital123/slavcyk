@@ -23,6 +23,7 @@ const ohne = new Map()
 let voda = null
 
 // ---------- pomocné ----------
+const postaveno = S => { let n = 0; for (let i = 0; i < (S.ROWS - 2) * S.COLS; i++) if (S.mrizka[i]) n++; return n }
 const nahodny = a => a[Math.floor(Math.random() * a.length)]
 const blok = (S, r, c) => (r >= 0 && r < S.ROWS && c >= 0 && c < S.COLS) ? S.mrizka[r * S.COLS + c] : null
 function vsechny (S, fn) {
@@ -144,12 +145,14 @@ export function aktualizujSkudce (S, t, dt) {
   }
 
   if (!akce && t > dalsi && !S.bourka) {
+    // začátečník má klid: škůdci až od 12 postavených kostek
+    if (postaveno(S) < 12) { dalsi = t + 10000; return }
     const mozne = TYPY.filter(n => AKCE[n].lze(S))
     if (!mozne.length || !spustSkudce(nahodny(mozne), S, t)) dalsi = t + 8000
   }
   if (akce && AKCE[akce.typ].krok(S, t, dt, akce)) {
     akce = null
-    dalsi = t + 30000 + Math.random() * 20000
+    dalsi = t + Math.max(25000, 60000 - postaveno(S) * 500) + Math.random() * 15000
   }
 }
 

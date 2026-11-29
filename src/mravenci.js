@@ -11,12 +11,22 @@ let ptak = null // dravý pták, který loví mravence venku
 let dalsiPtak = 0
 const casLihnuti = new Map() // index mraveniště -> čas posledního mravence
 const doneseno = new Map() // index mraveniště -> donesené kousky
+const zasoby = new Map() // index mraveniště -> zásoba cukru na líhnutí
+let hlad = 0 // jak dlouho není ve světě cukr
+
+// mraveniště spadlo jinam – mravenci se stěhují s ním
+export function presunDomov (stary, novy) {
+  for (const m of mravenci) if (m.domov === stary) m.domov = novy
+  for (const mapa of [casLihnuti, doneseno, zasoby]) if (mapa.has(stary)) { mapa.set(novy, mapa.get(stary)); mapa.delete(stary) }
+}
 
 export function smazMravence () {
   mravenci = []
   ptak = null
   casLihnuti.clear()
   doneseno.clear()
+  zasoby.clear()
+  hlad = 0
 }
 
 // ---------- Mapa světa pro mravence ----------
@@ -114,6 +124,7 @@ function dorazil (S, m) {
     m.doma = true
     m.ceka = 1.2
     doneseno.set(m.domov, (doneseno.get(m.domov) || 0) + 1)
+    zasoby.set(m.domov, (zasoby.get(m.domov) || 0) + 1)
     S.odmena(m.c + 0.5, m.r, '+1 🪙 🍬')
     return
   }
@@ -138,22 +149,39 @@ function dorazil (S, m) {
 export function aktualizujMravence (S, t, dt) {
   // mravenci, kterým zmizelo mraveniště, zmizí s obláčkem
   mravenci = mravenci.filter(m => {
-    if (S.mrizka[m.domov]?.t === 'mraveniste') return true
+    if (S.mrizka[m.domov]?.t === 'mraveniste' || S.padaMraveniste?.(m.domov)) return true
     S.poof(m.x, m.y + 0.8)
     return false
   })
 
-  // líhnutí z mravenišť
+  // líhnutí z mravenišť: první 3 zadarmo, každý další stojí 2 kousky cukru ze zásob
   S.mrizka.forEach((k, i) => {
     if (k?.t !== 'mraveniste') return
-    const limit = Math.min(8, 3 + Math.floor((doneseno.get(i) || 0) / 3))
     const pocet = mravenci.filter(m => m.domov === i).length
-    if (pocet < limit && mravenci.length < MAX_CELKEM && t - (casLihnuti.get(i) || -1e9) > 2200) {
+    const zas = zasoby.get(i) || 0
+    const zadarmo = pocet < 3
+    const zeZasob = !zadarmo && pocet < 8 && zas >= 2
+    const prodleva = zadarmo ? 4000 : 2500
+    if ((zadarmo || zeZasob) && mravenci.length < MAX_CELKEM && t - (casLihnuti.get(i) || -1e9) > prodleva) {
       casLihnuti.set(i, t)
+      if (zeZasob) zasoby.set(i, zas - 2)
       const r = Math.floor(i / S.COLS); const c = i % S.COLS
       mravenci.push({ r, c, tr: r, tc: c, x: c + 0.5, y: r, domov: i, smer: Math.random() < 0.5 ? -1 : 1, ceka: 0.3, nese: false, doma: false, faze: Math.random() * 10, posun: (Math.random() - 0.5) * 0.3 })
     }
   })
+
+  // hlad: bez cukru mravenci postupně odcházejí (aspoň 3 zůstanou)
+  if (S.mrizka.some(k => k?.t === 'cukr') || mravenci.some(m => m.nese)) hlad = 0
+  else {
+    hlad += dt
+    if (hlad > 30 && mravenci.length > 3) {
+      hlad = 0
+      const odchazi = mravenci.find(m => !m.doma) || mravenci[0]
+      mravenci = mravenci.filter(m => m !== odchazi)
+      S.poof(odchazi.x, odchazi.y + 0.8)
+      S.zprava('🐜 Mravenec odešel – nemá co jíst. Polož cukr!')
+    }
+  }
 
   for (const m of mravenci) {
     // někdo položil kostku přímo na mravence → vyleze nahoru
@@ -195,13 +223,23 @@ export function aktualizujMravence (S, t, dt) {
 // ---------- Dravý pták ----------
 export const ptakVaruje = () => !!ptak && ptak.faze === 'varovani'
 
+// víc mravenců = častější pták (rovnováha)
+function pristiPtak (t) {
+  const n = mravenci.length
+  const zaklad = n <= 3 ? 40000 : Math.max(12000, 38000 - (n - 3) * 2600)
+  return t + zaklad + Math.random() * 8000
+}
+
 export function aktualizujPtaka (S, t, dt) {
-  if (!dalsiPtak) dalsiPtak = t + 15000
+  if (!dalsiPtak) dalsiPtak = t + 20000
   if (!ptak) {
     if (t < dalsiPtak || S.bourka) return
+    // ohleduplnost: malou kolonii pták nechá být
+    if (mravenci.length <= 2) { dalsiPtak = t + 8000; return }
     const venku = mravenci.filter(m => !m.doma && !kryta(S, m.r, m.c))
     if (!venku.length) { dalsiPtak = t + 5000; return }
-    ptak = { faze: 'varovani', t0: t, x: -2, y: 1, cil: null }
+    // velká kolonie láká dravce, který loví dvakrát
+    ptak = { faze: 'varovani', t0: t, x: -2, y: 1, cil: null, zbyva: mravenci.length >= 10 ? 2 : 1 }
     S.zvuk('krik')
     return
   }
@@ -239,7 +277,8 @@ export function aktualizujPtaka (S, t, dt) {
         S.zprava('🛡️ Mravenec se schoval! +1 🪙')
         S.odmena(tx, ty - 0.5, '')
       }
-      ptak.faze = 'odlet'; ptak.t0 = t
+      ptak.zbyva--
+      if (ptak.zbyva > 0) { ptak.faze = 'varovani'; ptak.t0 = t - 1200; ptak.y = Math.min(ptak.y, 1) } else { ptak.faze = 'odlet'; ptak.t0 = t }
     } else {
       ptak.x += dx / vzd * v
       ptak.y += dy / vzd * v
@@ -247,7 +286,7 @@ export function aktualizujPtaka (S, t, dt) {
   } else {
     ptak.x += (ptak.smer || 1) * 6 * dt
     ptak.y -= 5 * dt
-    if (ptak.y < -3) { ptak = null; dalsiPtak = t + 20000 + Math.random() * 15000 }
+    if (ptak.y < -3) { ptak = null; dalsiPtak = pristiPtak(t) }
   }
 }
 
